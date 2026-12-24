@@ -1,0 +1,118 @@
+# Upstream @deepseek-ai/dsh alpha compatibility canary (draft).
+#
+# Uses only the default GITHUB_TOKEN (github-actions[bot]) to create and update
+# the tracking issue; no personal access token is used. The token is exposed
+# exclusively to the final issue-reporting step, never to npm install/build/test.
+name: dsh alpha canary
+
+on:
+  schedule:
+    # Every 6 hours, offset from the hour and from other canaries.
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      target_tag:
+        description: 'npm dist-tag of @deepseek-ai/dsh to probe'
+        type: choice
+        options: [alpha, next]
+        default: alpha
+      target_version:
+        description: 'Explicit @deepseek-ai/dsh version (overrides target_tag)'
+        type: string
+        default: ''
+      dry_run:
+        description: 'Run checks without creating or updating issues'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: dsh-alpha-canary-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    env:
+      TARGET_TAG: ${{ inputs.target_tag || 'alpha' }}
+      TARGET_VERSION: ${{ inputs.target_version || '' }}
+      DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Keep the workflow token out of .git/config so npm/test steps cannot read it.
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      # Cache is auxiliary state only; the open tracking issue's HTML marker
+      # is the source of truth for deduplication. Nothing is written to main.
+      - name: Restore canary state cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/dsh-canary/cache
+          key: dsh-canary-state-${{ github.repository }}-${{ github.run_id }}
+          restore-keys: dsh-canary-state-${{ github.repository }}-
+
+      - name: Install semver helper in isolated tools dir
+        env:
+          CANARY_DIR: ${{ runner.temp }}/dsh-canary
+        run: |
+          mkdir -p "$CANARY_DIR/tools"
+          npm install --prefix "$CANARY_DIR/tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts semver@7.8.6
+
+      - name: Probe target version and host dependencies
+        env:
+          CANARY_DIR: ${{ runner.temp }}/dsh-canary
+        run: node scripts/dsh-canary.mjs probe
+
+      - name: Dual-mode peerDependencies check
+        env:
+          CANARY_DIR: ${{ runner.temp }}/dsh-canary
+        run: node scripts/dsh-canary.mjs peer
+
+      - name: Install target packages (normal mode)
+        env:
+          CANARY_DIR: ${{ runner.temp }}/dsh-canary
+        run: node scripts/dsh-canary.mjs install --mode normal
+
+      - name: Install target packages (--legacy-peer-deps)
+        env:
+          CANARY_DIR: ${{ runner.temp }}/dsh-canary
+        run: node scripts/dsh-canary.mjs install --mode legacy
+
+      - name: Typecheck
+        env:
+          CANARY_DIR: ${{ runner.temp }}/dsh-canary
+        run: node scripts/dsh-canary.mjs check --step typecheck
+
+      - name: Build
+        env:
+          CANARY_DIR: ${{ runner.temp }}/dsh-canary
+        run: node scripts/dsh-canary.mjs check --step build
+
+      - name: Unit tests
+        env:
+          CANARY_DIR: ${{ runner.temp }}/dsh-canary
+        run: node scripts/dsh-canary.mjs check --step test
+
+      - name: Build sanitized summary
+        env:
+          CANARY_DIR: ${{ runner.temp }}/dsh-canary
+        run: node scripts/dsh-canary.mjs report
+
+      # Single tracking issue labelled dsh-canary: same version + status is not
+      # re-posted; a new failing version updates that same open issue and its
+      # title; recovery syncs the body and adds one comment without closing it.
+      # GH_TOKEN is scoped to this step only (github-actions[bot] identity).
+      - name: Deduplicate and publish tracking issue
+        env:
+          CANARY_DIR: ${{ runner.temp }}/dsh-canary
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/dsh-canary.mjs issue

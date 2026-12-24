@@ -253,6 +253,10 @@ port was taken from is recorded in `src/client/ModelSelect.tsx`.
 - Requires a DeepSeek Harness build providing the `conversation.input.model` and `plugins.bundle.config` slots. Upstream selector ported from `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`.
 - Peer dependencies: `@deepseek-ai/cordis`, `@deepseek-ai/schemastery`.
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/). The changelog follows [Keep a Changelog](https://keepachangelog.com/).
+
+### Upstream canary
+
+[`.github/workflows/dsh-alpha-canary.yml`](./.github/workflows/dsh-alpha-canary.yml) probes `@deepseek-ai/dsh` `alpha` every 6 hours (off the hour) and runs dual-mode `peerDependencies`, install, typecheck, build and unit tests in an isolated workspace. It opens or updates **one** tracking issue (label `dsh-canary`) only when compatibility breaks or needs attention; the same version and status are never posted twice, and recovery syncs the issue body with one comment without closing it. Manual runs support `target_tag` (`alpha` / `next`), an explicit `target_version`, and `dry_run`.
 - **Releases** are cut by pushing a `v*` tag; the [release workflow](./.github/workflows/release.yml) runs typecheck + tests, builds, publishes to npm with provenance, and opens the GitHub Release from `CHANGELOG.md`.
 - Issues and pull requests are welcome at [github.com/log-li/dsh-peakrate](https://github.com/log-li/dsh-peakrate).
 
