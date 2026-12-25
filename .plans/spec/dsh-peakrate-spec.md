@@ -370,6 +370,12 @@ period 名 + `allDay` 窗口未消费（已映射的 zai 系当场显示错倍�
     `test/i18n.test.ts` 静态强制。
   - 官方 Desktop App（`0.1.7-rc.2`）与 Linux/Windows 未验证。
 
+### 5.0.2 DSH 0.4.0-alpha.1 兼容草稿（待拍板，未对外生效）
+
+- **peer 双兼容**：`package.json` 的 `peerDependencies` 追加 prerelease 分支 —— cordis `>=4 <5 || >=4.2.2-alpha.1 <5`、schemastery `>=3 <4 || >=3.20.2-alpha.1 <4`，并新增可选 peer `@deepseek-ai/dsh`：`>=0.1.7-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`（拒绝 `0.5.0-alpha.1`）。默认与 `includePrerelease: true` 双模式实测均通过。
+- **`remote.session` 服务键**：0.4 alpha 的 cordis 把注入名与提供方键中的 `.` 归一化成 `:`（官方 inject 改为 `remote:session`），而 0.3.x（cordis 4.0.2 / 4.2.1）无归一化且要求**每个** inject 键都有实现。实测双列 `remote.session` + `remote:session` 会让 0.3.x client fiber 静默停在 INACTIVE，故**保留单个 `remote.session`** 实现双兼容，并在 `test/bundle-contract.test.ts` 钉死禁止双列。
+- **ModelSelect 差异（未改代码，待维护者拍板）**：官方 `0.4.0-alpha.1` 的 `conversation.input.model` 新增 `label` / `teamIcon` / `options` / `pane` 四个子槽、`resolveText`、`useProjection` / `useMobile` / `useDocumentPortal`、`MenuGroup` 与菜单内模糊搜索（`@deepseek-ai/dsh-util-text-search`）、catalog badge 文案、详情面板与移动端紧凑触发。本插件 fork 仍基于 `0.1.7-rc.2`，属破坏性重 fork 差异，不做半吊子增量修补；方案 A（重 fork 0.4）与方案 B（子槽兼容过渡）见跟踪材料。0.4 alpha 下的选择器接管**尚未在真实 web shell 肉眼验证**。
+
 ### 5.1 载体（历史）：**可加性槽位，不遮蔽自带 UI**（2026-09-12 首次修订）
 
 **原方案「替换模型选择器」已被否决并废弃。** 理由（实机事故）：
@@ -656,6 +662,10 @@ Linux/Windows、中文界面下的实机文案。
 5. **验证**：装进 web profile 实机验收（§10），并按项目规则做独立模型家族 review
 
 ## 13. 变更历史
+
+### 2026-12-25 — 0.4.0-alpha.1 兼容分支草稿（双兼容 0.3.x，未发布）
+
+- 详见 §5.0.2：扩展三个 peer 依赖范围并通过双模式 semver 矩阵实测；确认 `remote.session` 单键为正确双兼容写法、双列会破坏 0.3.x；同步 README / AGENTS.md / 契约测试；`ModelSelect` 0.4 差异留待拍板。
 
 ### 2026-09-30 — 补 `deepseek-account` 映射 + hover 卡背景 + 记录节假日缺口
 

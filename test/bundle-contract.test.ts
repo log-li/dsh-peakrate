@@ -219,13 +219,18 @@ describe('client bundle 格式契约', () => {
    * 只有实机浏览器能暴露（2026-09-12 实测：徽章渲染 + 该错误同时出现）。
    * 这里把依赖固化成静态断言。
    */
-  it('inject 列表含 slots / sessions / modelDirectories / remote.session', () => {
+  it('inject 列表含 slots / sessions / modelDirectories / remote.session，且不双列 remote:session', () => {
     const mod = loadBundle()
     const inject = mod.inject as string[]
     expect(Array.isArray(inject)).toBe(true)
     for (const dep of ['slots', 'sessions', 'modelDirectories', 'remote', 'remote.session']) {
       expect(inject, `inject 缺少 ${dep}`).toContain(dep)
     }
+    // 0.4 alpha cordis 会把注入名和提供方的 `.` 统一归一化成 `:`，
+    // 单个 `remote.session` 在 0.3.x 与 0.4 alpha 都匹配；
+    // 而 0.3.x 要求每个 inject 键都有实现，双列 `remote:session` 会让插件
+    // 静默停在 INACTIVE（4.0.2 / 4.2.1 实测）。
+    expect(inject).not.toContain('remote:session')
   })
 })
 

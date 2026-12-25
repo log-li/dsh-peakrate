@@ -245,13 +245,14 @@ The model-selector takeover ships a complete superset of the official component 
 | **Install path** | verified end-to-end on a **freshly created profile** using the published npm package (`dsh plugin --profile … add dsh-peakrate`) — bundle registration, the catalog route, all three surfaces and a clean console |
 | **Not yet verified** | other DSH versions; Linux and Windows; profiles that already customise the model selector |
 
-The most likely thing to break is the selector takeover: it replaces a shipped-UI slot, so an
-upstream release that changes the picker's structure needs the port refreshed. The revision the
-port was taken from is recorded in `src/client/ModelSelect.tsx`.
+The most likely thing to break is the selector takeover: it replaces a shipped-UI slot, so an upstream release that changes the picker's structure needs the port refreshed. The revision the port was taken from is recorded in `src/client/ModelSelect.tsx`.
 
+### Peer range and 0.4 alpha status
 
+- Optional peer `@deepseek-ai/dsh` covers `>=0.1.7-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`; `@deepseek-ai/cordis` allows `>=4 <5 || >=4.2.2-alpha.1 <5`; `@deepseek-ai/schemastery` allows `>=3 <4 || >=3.20.2-alpha.1 <4`. All three also pass with `includePrerelease: true` and reject `0.5.0-alpha.1` / `5.0.0-alpha.1` / `4.0.0-alpha.1` respectively.
+- Typecheck, unit tests, build and an isolated Cordis host probe pass on both the 0.3.x baseline and `@deepseek-ai/dsh@0.4.0-alpha.1` (with `cordis@4.2.2-alpha.3`, `schemastery@3.20.2-alpha.3`).
+- **Known gap on 0.4 alpha**: the shipped `ModelSelect` port still follows `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`. Upstream 0.4 alpha added four `conversation.input.model.*` sub-slots, in-menu search, `resolveText`, and mobile/detail-pane props. Re-porting vs. transitional sub-slot support is pending a maintainer decision, so the 0.4 alpha selector takeover has **not** been verified in a real web shell yet.
 - Requires a DeepSeek Harness build providing the `conversation.input.model` and `plugins.bundle.config` slots. Upstream selector ported from `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`.
-- Peer dependencies: `@deepseek-ai/cordis`, `@deepseek-ai/schemastery`.
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/). The changelog follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Upstream canary

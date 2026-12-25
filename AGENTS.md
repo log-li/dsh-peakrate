@@ -74,7 +74,7 @@ dsh-peakrate/
   - **血的教训**：本插件曾用**残缺的**替换实现接管 `conversation.input.model`（无 effort 选择、无加载/错误态）→ **用户无法切换模型**。**「槽位允许替换」≠「应该替换」**。
   - **守卫测试**：`test/bundle-contract.test.ts` 读 `INTENTIONALLY_SHADOWED`： 清单**之外**的 shadowing 槽位一律禁止注册；清单内的必须写明理由。**改 slot 必跑它**。
 
-- **★ client 插件的 `inject` 必须含 `remote.session`**（2026-09-12 实测）： `modelDirectories.directoryFor()` 内部要解析会话的模型选择投影，依赖 `remote.session`。缺了它会在**浏览器运行时**抛 `cannot get property "remote.session" without inject`——服务端产物、类型检查、 单测**全部正常**，只有真实浏览器能暴露。 官方 `dsh-client-ui-model-selection` 的 inject 为 `["commandUi","locale","sessions","slots","remote","remote.session"]`。 **新增消费服务时，先对照官方同类插件的 inject 清单，不要凭需要猜。**
+- **★ client 插件的 `inject` 必须含 `remote.session`，且不要双列 `remote:session`**（2026-09-12 实测；2026-12-25 双版本复核）： `modelDirectories.directoryFor()` 内部要解析会话的模型选择投影，依赖 `remote.session`。缺了它会在**浏览器运行时**抛 `cannot get property "remote.session" without inject`——服务端产物、类型检查、 单测**全部正常**，只有真实浏览器能暴露。 官方 `dsh-client-ui-model-selection` 在 0.3.x 的 inject 为 `["commandUi","locale","sessions","slots","remote","remote.session"]`；0.4 alpha 的 cordis 将服务键中的 `.` 归一化成 `:`（官方 inject 改为 `remote:session`）。因此**只列 `remote.session`**即可双兼容：0.3.x 原样匹配，0.4 alpha 会把注入名与提供方 `remote:session` 一起归一化后匹配。**绝不可同时列两个键**——0.3.x（cordis 4.0.2 / 4.2.1）要求每个 inject 键都有实现，多出的 `remote:session` 会让整条 client fiber 静默停在 INACTIVE。 **新增消费服务时，先对照官方同类插件的 inject 清单，不要凭需要猜。**
 
 - **取服务用属性访问，不要用 `ctx.get()`**：cordis 的服务代理只在**属性访问** （`scope.slots`）时把 `this.ctx` 绑定到调用方上下文；`get()` 拿到未绑定实例， 其内部依赖解析不到。用 `scope.get('modelDirectories')` 实测会触发上面的报错。
 
