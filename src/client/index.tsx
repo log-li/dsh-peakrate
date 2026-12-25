@@ -553,6 +553,11 @@ export const name = 'dsh-peakrate-client'
  *   **运行时**抛 `cannot get property "remote.session" without inject`
  *   （纯函数单测与服务端产物均正常，只有真实浏览器能暴露）；
  * - `locale` 用于注册本插件自己的文案命名空间。
+ * - ★ 0.4 alpha 的 cordis 把服务键里的 `.` 归一化成 `:`（官方 inject 改成了
+ *   `remote:session`），但 0.3.x 无归一化且要求**每个** inject 键都有实现，
+ *   否则插件永远停在 INACTIVE。因此**只列 `remote.session`**：0.3.x 原样匹配，
+ *   0.4 alpha 会把注入名与提供方 `remote:session` 一起归一化后匹配。
+ *   切勿双列两个键（0.3.x 会静默不激活）。
  */
 export const inject = [
   'slots',
