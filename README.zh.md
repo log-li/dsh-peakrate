@@ -69,7 +69,7 @@ dsh plugin --profile web add ./path/to/dsh-peakrate
 
 > **请注意：本插件会替换官方的模型选择器。**
 > 它接管了 `conversation.input.model` 槽位 —— 你从 composer 打开的选择器将变成本插件自己的组件，
-> 而不再是内置的那个。这个接管是**有意为之，且是功能超集**：键盘导航、aria 接线、portal 定位、
+> 而不再是内置的那个。这个接管是**有意为之，且对 0.1.7-rc.2 / 0.3.x 基线是功能超集**：键盘导航、aria 接线、portal 定位、
 > 加载 / 空 / 错误 / 重试状态、以及推理等级子菜单**全部保留**，倍率是按行**加在上面**的。
 > 上游组件为 MIT，移植所依据的版本记录在 `src/client/index.tsx`。由于是**替换**而非扩展，
 > 将来 DSH 若重构该选择器，可能需要重新移植 —— 见[兼容性与贡献](#兼容性与贡献)。
@@ -226,10 +226,10 @@ model id ─────┘          ├─► profile ─► schedule ─► �
 | 位置 | 槽位 | 类型 |
 |---|---|---|
 | composer 工具行 | `conversation.input.left` | 追加 |
-| 模型选择器 | `conversation.input.model` | **有意接管**（功能超集） |
+| 模型选择器 | `conversation.input.model` | **有意接管**（0.1.7-rc.2 / 0.3.x 基线的功能超集） |
 | 覆盖面板 | `plugins.bundle.config` | 追加，以 **bundle 的 npm 包名**（`dsh-peakrate`）为 key |
 
-模型选择器的接管是官方组件的**完整超集** —— 键盘导航、aria 接线、portal 定位、加载/空/错误/重试态、推理等级二级菜单，一个都不少。上游包是 MIT，移植版本记录在 `src/client/ModelSelect.tsx` 中；`test/bundle-contract.test.ts` 的守卫测试会在**任何其他自带 UI 槽位**被遮蔽时让构建失败。
+模型选择器的接管对 0.1.7-rc.2 / 0.3.x 官方组件是**完整超集** —— 键盘导航、aria 接线、portal 定位、加载/空/错误/重试态、推理等级二级菜单，一个都不少；在 0.4 下不崩溃，但不是新版官方选择器的功能超集（见下文「0.4 RC 状态」）。上游包是 MIT，移植版本记录在 `src/client/ModelSelect.tsx` 中；`test/bundle-contract.test.ts` 的守卫测试会在**任何其他自带 UI 槽位**被遮蔽时让构建失败。
 
 ## 兼容性与贡献
 
@@ -247,11 +247,12 @@ model id ─────┘          ├─► profile ─► schedule ─► �
 ### peer 范围与 0.4 RC 状态
 
 - 可选 peer `@deepseek-ai/dsh` 覆盖 `>=0.1.7-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`；`@deepseek-ai/cordis` 允许 `>=4 <5 || >=4.2.2-alpha.1 <5`；`@deepseek-ai/schemastery` 允许 `>=3 <4 || >=3.20.2-alpha.1 <4`。三者在 `includePrerelease: true` 下同样通过，并分别拒绝 `0.5.0-alpha.1` / `5.0.0-alpha.1` / `4.0.0-alpha.1`。
-- 在 0.3.x 基线与 `@deepseek-ai/dsh@0.4.0-rc.1`（配 `cordis@4.3.0`、`schemastery@3.21.0`）隔离沙箱下，normal `npm install` 无 ERESOLVE，typecheck、单测（211）、构建、独立 Cordis 宿主加载探针（20 profiles + `loader/volatile-update`）与无头 web shell 加载均通过。
-- **0.4 已知缺口**：随包分发的 `ModelSelect` 移植仍基于 `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`，而 0.4 新增了四个 `conversation.input.model.*` 子槽、菜单内搜索、`resolveText` 以及移动端/详情面板 props。它在 0.4.0-rc.1 上不报错，但不是 0.4 官方选择器的功能超集；是否重移植还是做子槽兼容过渡待维护者拍板（[issue #2](https://github.com/log-li/dsh-peakrate/issues/2)）。
+- 在 0.3.x 基线与 `@deepseek-ai/dsh@0.4.0-rc.1`（配 `cordis@4.3.0`、`schemastery@3.21.0`）隔离沙箱下，normal `npm install` 无 ERESOLVE，typecheck、单测（211）、构建与独立 Cordis 宿主加载探针（20 profiles + `loader/volatile-update`）均通过；无头 web shell 加载（零控制台/页面错误、工具行徽章、`/peakrate/catalog`、设置卡片）**仅在 0.4.0-rc.1 隔离 profile 验证**，未在 0.3.x web host 上跑。
+- **0.4 已知缺口**：随包分发的 `ModelSelect` 移植仍基于 `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`，而 0.4 新增了四个 `conversation.input.model.*` 子槽（`label` / `teamIcon` / `options` / `pane`）、`resolveText`、菜单内搜索、Team/移动端展示与详情面板 props。它在 0.4.0-rc.1 上不崩溃，但不是 0.4 官方选择器的功能超集；是否重移植还是做子槽兼容过渡待维护者拍板（[issue #2](https://github.com/log-li/dsh-peakrate/issues/2)）。
 - 需要提供 `conversation.input.model` 与 `plugins.bundle.config` 槽位的 DeepSeek Harness 构建。选择器移植自 `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`。
 - **提交**遵循 [Conventional Commits](https://www.conventionalcommits.org/)；变更日志遵循 [Keep a Changelog](https://keepachangelog.com/)。
-- **发版**：推一个 `v*` tag 即触发 [release workflow](./.github/workflows/release.yml) —— 跑 typecheck 与测试、构建、带 provenance 发布到 npm，并从 `CHANGELOG.md` 生成 GitHub Release。
+- **上游巡检**：[`.github/workflows/dsh-alpha-canary.yml`](./.github/workflows/dsh-alpha-canary.yml) 每 6 小时并行探测 `alpha` 与 `next` 两个 dist-tag，各自独立工作区、缓存与按 tag 隔离的 tracking issue；手动运行可选 `all` / `alpha` / `next`。
+- **发版**：推一个 `v*` tag 即触发 [release workflow](./.github/workflows/release.yml) —— 跑 typecheck 与测试、构建、带 provenance 发布到 npm（预发布版本走 `--tag next`），并从 `CHANGELOG.md` 生成 GitHub Release。
 - 欢迎在 [github.com/log-li/dsh-peakrate](https://github.com/log-li/dsh-peakrate) 提 issue 与 PR。
 
 ## 贡献者

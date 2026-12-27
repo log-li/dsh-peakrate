@@ -230,10 +230,10 @@ Fetched catalogs are validated strictly: unknown schema versions, malformed cloc
 | Where | Slot | Kind |
 |---|---|---|
 | Composer tool row | `conversation.input.left` | additive |
-| Model selector | `conversation.input.model` | **deliberate takeover** (functional superset) |
+| Model selector | `conversation.input.model` | **deliberate takeover** (superset of the 0.1.7-rc.2 / 0.3.x picker) |
 | Coverage panel | `plugins.bundle.config` | additive, keyed by the bundle's **npm package name** (`dsh-peakrate`) |
 
-The model-selector takeover ships a complete superset of the official component — keyboard navigation, aria wiring, portal positioning, loading, empty, error and retry states, and the reasoning-effort submenu. The upstream package is MIT and the ported version is recorded in `src/client/index.tsx`; the guard test in `test/bundle-contract.test.ts` fails the build if any *other* shipped-UI slot is ever shadowed.
+The model-selector takeover ships a complete superset of the 0.1.7-rc.2 / 0.3.x official component — keyboard navigation, aria wiring, portal positioning, loading, empty, error and retry states, and the reasoning-effort submenu. On 0.4 it does not crash, but it is **not** a superset of the newer official picker; see [Peer range and 0.4 RC status](#peer-range-and-04-rc-status). The upstream package is MIT and the ported version is recorded in `src/client/index.tsx`; the guard test in `test/bundle-contract.test.ts` fails the build if any *other* shipped-UI slot is ever shadowed.
 
 ## Compatibility & contributions
 
@@ -251,14 +251,14 @@ The most likely thing to break is the selector takeover: it replaces a shipped-U
 ### Peer range and 0.4 RC status
 
 - Optional peer `@deepseek-ai/dsh` covers `>=0.1.7-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`; `@deepseek-ai/cordis` allows `>=4 <5 || >=4.2.2-alpha.1 <5`; `@deepseek-ai/schemastery` allows `>=3 <4 || >=3.20.2-alpha.1 <4`. All three also pass with `includePrerelease: true` and reject `0.5.0-alpha.1` / `5.0.0-alpha.1` / `4.0.0-alpha.1` respectively.
-- Normal `npm install`, typecheck, unit tests (211), build, an isolated Cordis host probe (`peakrate` service with 20 profiles + `loader/volatile-update`) and a headless web-shell load pass on both the 0.3.x baseline and `@deepseek-ai/dsh@0.4.0-rc.1` (`cordis@4.3.0`, `schemastery@3.21.0`).
-- **Known gap on 0.4**: the shipped `ModelSelect` port still follows `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`, while 0.4 added four `conversation.input.model.*` sub-slots, in-menu search, `resolveText`, and mobile/detail-pane props. It does not crash on 0.4.0-rc.1, but it is not a functional superset of the 0.4 official picker. Re-porting vs. transitional sub-slot support is pending a maintainer decision ([issue #2](https://github.com/log-li/dsh-peakrate/issues/2)).
+- Normal `npm install`, typecheck, unit tests (211), build and an isolated Cordis host probe (`peakrate` service with 20 profiles + `loader/volatile-update`) pass on both the 0.3.x baseline and `@deepseek-ai/dsh@0.4.0-rc.1` (`cordis@4.3.0`, `schemastery@3.21.0`). A headless web-shell load (zero console/page errors, composer badge, `/peakrate/catalog` and settings card) was verified **only** on the isolated 0.4.0-rc.1 profile, not on a 0.3.x web host.
+- **Known gap on 0.4**: the shipped `ModelSelect` port still follows `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`, while 0.4 added four `conversation.input.model.*` sub-slots (`label`, `teamIcon`, `options`, `pane`), `resolveText`, in-menu search, Team/mobile display and detail-pane props. It does not crash on 0.4.0-rc.1, but it is not a functional superset of the 0.4 official picker. Re-porting vs. transitional sub-slot support is pending a maintainer decision ([issue #2](https://github.com/log-li/dsh-peakrate/issues/2)).
 - Requires a DeepSeek Harness build providing the `conversation.input.model` and `plugins.bundle.config` slots. Upstream selector ported from `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`.
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/). The changelog follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Upstream canary
 
-[`.github/workflows/dsh-alpha-canary.yml`](./.github/workflows/dsh-alpha-canary.yml) probes `@deepseek-ai/dsh` `alpha` every 6 hours (off the hour) and runs dual-mode `peerDependencies`, install, typecheck, build and unit tests in an isolated workspace. It opens or updates **one** tracking issue (label `dsh-canary`) only when compatibility breaks or needs attention; the same version and status are never posted twice, and recovery syncs the issue body with one comment without closing it. Manual runs support `target_tag` (`alpha` / `next`), an explicit `target_version`, and `dry_run`.
+[`.github/workflows/dsh-alpha-canary.yml`](./.github/workflows/dsh-alpha-canary.yml) probes both `@deepseek-ai/dsh` `alpha` and `next` dist-tags every 6 hours (off the hour) in independent jobs, each with its own workspace, cache and **one tag-isolated tracking issue** (label `dsh-canary`); dual-mode `peerDependencies`, install, typecheck, build and unit tests run in each isolated workspace. The same tag + version + status is never posted twice, and recovery syncs that tag's issue body with one comment without closing it. Manual runs support `target_tag` (`all` / `alpha` / `next`), an explicit `target_version`, and `dry_run`.
 - **Releases** are cut by pushing a `v*` tag; the [release workflow](./.github/workflows/release.yml) runs typecheck + tests, builds, publishes to npm with provenance, and opens the GitHub Release from `CHANGELOG.md`.
 - Issues and pull requests are welcome at [github.com/log-li/dsh-peakrate](https://github.com/log-li/dsh-peakrate).
 

@@ -44,6 +44,15 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Verify tag matches package version
+        if: github.ref_type == 'tag'
+        run: |
+          VER=$(node -p 'require("./package.json").version')
+          if [ "v$VER" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match package.json version $VER"
+            exit 1
+          fi
+
       - name: Verify release artifacts
         run: |
           test -f lib/index.js || { echo "lib/index.js missing — build produced nothing"; exit 1; }
@@ -82,9 +91,14 @@ jobs:
           # 不要在这里内联手写切片命令 —— 手工切片曾把 Release 页切成只剩英文。
           # 「抽出的 notes 同时含中英两组标题」由 test/release-notes.test.ts 钉死。
           node scripts/release-notes.mjs "$VER" > /tmp/release-notes.md
+          if [[ "$VER" == *-* ]]; then
+            FLAGS=(--prerelease)
+          else
+            FLAGS=()
+          fi
           if gh release view "$VER" >/dev/null 2>&1; then
-            gh release edit "$VER" --title "Release $VER" --notes-file /tmp/release-notes.md
+            gh release edit "$VER" --title "Release $VER" --notes-file /tmp/release-notes.md "${FLAGS[@]}"
             echo "release existed — notes updated"
           else
-            gh release create "$VER" --title "Release $VER" --notes-file /tmp/release-notes.md
+            gh release create "$VER" --title "Release $VER" --notes-file /tmp/release-notes.md "${FLAGS[@]}"
           fi

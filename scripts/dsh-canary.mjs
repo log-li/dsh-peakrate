@@ -364,12 +364,9 @@ function issue() {
   }
 
   if (!tracking) {
-    if (gh(['label', 'view', 'dsh-canary']).status !== 0) {
-      const lr = gh(['label', 'create', 'dsh-canary', '--color', 'd93f0b', '--description', 'Upstream DSH canary compatibility tracking'])
-      if (lr.status !== 0 && !/already exists/i.test((lr.stderr || '') + (lr.stdout || ''))) {
-        throw new Error(`gh label create failed: ${sanitize((lr.stderr || lr.stdout))}`)
-      }
-    }
+    // gh 2.102.0 has no `gh label view`; --force creates or updates idempotently.
+    const lr = gh(['label', 'create', 'dsh-canary', '--color', 'd93f0b', '--description', 'Upstream DSH canary compatibility tracking', '--force'])
+    if (lr.status !== 0) throw new Error(`gh label create failed: ${sanitize((lr.stderr || lr.stdout))}`)
     const r = gh(['issue', 'create', '--label', 'dsh-canary', '--title', title, '--body-file', bodyPath])
     if (r.status !== 0) throw new Error(`gh issue create failed: ${sanitize(r.stderr || r.stdout)}`)
     console.log('created tracking issue')
