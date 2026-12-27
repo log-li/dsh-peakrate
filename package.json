@@ -70,8 +70,9 @@
     "verify": "npm run typecheck && npm test"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": ">=4 <5",
-    "@deepseek-ai/schemastery": ">=3 <4"
+    "@deepseek-ai/cordis": ">=4 <5 || >=4.2.2-alpha.1 <5",
+    "@deepseek-ai/dsh": ">=0.1.7-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0",
+    "@deepseek-ai/schemastery": ">=3 <4 || >=3.20.2-alpha.1 <4"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "^4.0.2",
@@ -101,6 +102,9 @@
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh": {
       "optional": true
     },
     "@deepseek-ai/schemastery": {

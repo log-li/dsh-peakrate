@@ -3,8 +3,9 @@
  *
  * 1. `conversation.input.left`（list · `replaceRisk: none`）——
  *    **追加式**的当前模型徽章：免开菜单即可见倍率与倒计时。
- * 2. `conversation.input.model`（single · shadows-shipped-ui）——
- *    **完整移植的官方模型选择器 + 每行倍率徽章**：展开菜单时逐行对比各模型峰谷。
+ * 2. `conversation.input.model.label`（0.4.x inline 子插槽，纯追加）——
+ *    在官方选择器的触发器 / 菜单当前值 / 每个可选模型行显示倍率徽章；
+ *    0.3.x 无该子插槽，自动回退到 `conversation.input.model` 的完整移植 fork。
  *
  * 两者并存：原显示（工具行徽章）保留不动，菜单内**新增**逐行倍率。
  *
@@ -30,6 +31,7 @@ import {
 } from './live.js'
 import { RateIcon } from './icons.js'
 import { ModelSelect, type DirectoryState, type SelectionOutcome } from './ModelSelect.js'
+import { ModelLabel } from './ModelLabel.js'
 import {
   PeakrateSettings,
   PeakrateSettingsController,
@@ -45,9 +47,21 @@ import type { SettingsFormScope } from '@deepseek-ai/dsh-client-ui-primitives'
  */
 export const INTENTIONALLY_SHADOWED: Record<string, string> = {
   'conversation.input.model':
-    '完整移植官方模型选择器 + 每行倍率徽章（用户要求在菜单内一览各模型倍率）。' +
-    '官方组件不声明 children、组件内 0 处 renderSlot —— 无扩展点，只能重写。' +
-    '移植纪律见 ModelSelect.tsx：官方交互（键盘/aria/portal/toast/effort/错误态）全保留。',
+    '仅 0.3.x 回退路径：官方选择器无内联扩展点，完整移植官方实现 + 每行倍率徽章' +
+    '（键盘/aria/portal/toast/effort/错误态全保留）。0.4.x 已改用官方 ' +
+    'conversation.input.model.label 子插槽，不再遮蔽此槽；弃用 0.3.x 后可删 789 行 fork。',
+}
+
+/** 0.4.x 官方内联模型标签子插槽（0.3.x 无此声明）。 */
+export const LABEL_SLOT = 'conversation.input.model.label'
+
+/**
+ * 确定性判定宿主是否支持内联标签子插槽：直接读 slots 的声明元数据，
+ * 不靠 try/catch 吞错，也不猜宿主版本。0.3.x / 0.4.x 的 SlotRegistry
+ * 都公开 `spec()`；只有声明了该 single 子插槽才返回 spec。
+ */
+export function supportsModelLabelSlot(slots: ClientSlots): boolean {
+  return typeof slots.spec === 'function' && slots.spec(LABEL_SLOT)?.kind === 'single'
 }
 
 /** 注入面：构建期打包进 client 的 profile 快照。 */
@@ -353,13 +367,15 @@ interface ClientScope {
   locale?: {
     register: (ns: string, dict: Record<string, Record<string, string>>) => void
     bind: (ns: string) => (key: string, params?: Record<string, unknown>) => string
+    resolveText?: (text: unknown) => string
   }
 }
 
 /** slot 注册面（结构子集，避免依赖官方包的类型）。 */
-interface ClientSlots {
-  inject: (key: string, cb: () => () => void) => void
+export interface ClientSlots {
+  inject: (key: string, cb: () => (() => void) | void) => () => void
   register: (options: Record<string, unknown>, component: unknown) => () => void
+  spec?: (key: string) => { kind?: string } | undefined
 }
 
 /**
@@ -395,8 +411,9 @@ export function apply(ctx: Context): void {
   // 只注册一次，两处注册面共用同一个 `t`。
   let t: (key: string, params?: Record<string, unknown>) => string = (key, params) =>
     translate(zh, key, params)
+  let locale: ClientScope['locale']
   ctx.inject(['locale'], (injected) => {
-    const locale = (injected as unknown as ClientScope).locale
+    locale = (injected as unknown as ClientScope).locale
     if (locale === undefined) return
     try {
       locale.register(NS, { zh, en })
@@ -409,12 +426,7 @@ export function apply(ctx: Context): void {
   ctx.inject(['slots', 'sessions', 'modelDirectories'], (injected) => {
     const scope = injected as unknown as ClientScope
 
-    const slots = scope.slots as
-      | {
-          inject: (key: string, cb: () => () => void) => void
-          register: (options: Record<string, unknown>, component: unknown) => () => void
-        }
-      | undefined
+    const slots = scope.slots as ClientSlots | undefined
     const models = scope.modelDirectories as
       | {
           directoryFor: (sessionId: string) => {
@@ -463,16 +475,38 @@ export function apply(ctx: Context): void {
       ),
     )
 
-    // ② fork 的模型选择器：single 槽位，功能超集（见 ModelSelect.tsx）
-    slots.inject('conversation.input.model', () =>
-      slots.register(
+    // ② 模型选择器：0.4.x 走官方新增的 inline 子插槽（纯追加，不遮蔽）；
+    //    仅 0.3.x 回退到完整 fork（见 ModelSelect.tsx，弃用 0.3.x 后可删）。
+    // —— 0.4.x：官方在 trigger / 根面板当前值 / 每个可选模型行渲染
+    //    `renderSlot('conversation.input.model.label', { provider, model, placement, selected })`。
+    //    priority: 1 让出更高优先级给可能存在的第三方 label 贡献，避免 single 冲突。
+    let disposeFork: (() => void) | undefined
+    slots.inject(LABEL_SLOT, () => {
+      // 若此前因声明顺序提前装过 0.3.x fork，这里确定性撤回
+      disposeFork?.()
+      disposeFork = undefined
+      return slots.register(
+        {
+          name: LABEL_SLOT,
+          priority: 1,
+          // ★ 必须用箭头包装：cordis 服务代理只在**属性访问**时绑定调用方上下文，
+          //   直接把 `locale.resolveText` 当裸函数传出去会丢 `this` 而抛错。
+          inject: () => ({ ...DEFAULT_FACE, t, resolveText: (text: unknown) => locale?.resolveText?.(text) ?? '' }),
+        },
+        ModelLabel,
+      )
+    })
+
+    // —— 0.3.x 回退：父槽声明时 label 子插槽未必已声明（取决于加载顺序），
+    //    所以这里只按当前 spec 安装临时 fork；一旦官方随后声明 label 子插槽，
+    //    上面的 label inject 回调会确定性撤回 fork，最终状态与加载顺序无关。
+    slots.inject('conversation.input.model', () => {
+      if (supportsModelLabelSlot(slots)) return
+      disposeFork = slots.register(
         {
           name: 'conversation.input.model',
           // ★ single 槽位的遮蔽规则：**同一优先级只能有一个注册**（官方占 0），
           //   且条目按 priority **升序**排列、single 只取第一个 → **最低者渲染**。
-          //   因此必须给一个比 0 更低的优先级才能盖过官方实现。
-          //   （不给 priority 会直接抛错：single slot already has a registration
-          //    at priority 0 (registered by Z8) — register at a different priority）
           priority: -1,
           inject: (sessionId: string) => {
             const directory = models.directoryFor(sessionId)
@@ -489,9 +523,7 @@ export function apply(ctx: Context): void {
                 reasoningEffort?: string
               }) =>
                 available
-                  ? // ★ 原样透传官方的 `RemoteResult`（`{ ok, value } | { ok, error: { code, message } }`）。
-                    //   压成 boolean 会丢掉 `error.code`，`session/writer-held`
-                    //   这类专用文案就再也判不出来了。
+                  ? // ★ 原样透传官方的 `RemoteResult`（保留 `error.code`）。
                     directory.select(selection)
                   : Promise.resolve(undefined),
               peakrate: DEFAULT_FACE,
@@ -500,8 +532,12 @@ export function apply(ctx: Context): void {
           },
         },
         ModelSelect,
-      ),
-    )
+      )
+      return () => {
+        disposeFork?.()
+        disposeFork = undefined
+      }
+    })
   })
 
   // ③ 配置页：**单独一个 inject 面**。
@@ -553,6 +589,11 @@ export const name = 'dsh-peakrate-client'
  *   **运行时**抛 `cannot get property "remote.session" without inject`
  *   （纯函数单测与服务端产物均正常，只有真实浏览器能暴露）；
  * - `locale` 用于注册本插件自己的文案命名空间。
+ * - ★ 0.4 alpha 的 cordis 把服务键里的 `.` 归一化成 `:`（官方 inject 改成了
+ *   `remote:session`），但 0.3.x 无归一化且要求**每个** inject 键都有实现，
+ *   否则插件永远停在 INACTIVE。因此**只列 `remote.session`**：0.3.x 原样匹配，
+ *   0.4 alpha 会把注入名与提供方 `remote:session` 一起归一化后匹配。
+ *   切勿双列两个键（0.3.x 会静默不激活）。
  */
 export const inject = [
   'slots',
