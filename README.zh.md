@@ -102,7 +102,7 @@ dsh plugin --profile web add dsh-peakrate
 
 0.4.x 下原生搜索、Team、移动端与详情面板全部保留；旧 fork 仅作为 0.3.x 自动回退保留，弃用 0.3.x 后即可删除（[issue #2](https://github.com/log-li/dsh-peakrate/issues/2)）。
 
-[`.github/workflows/dsh-alpha-canary.yml`](./.github/workflows/dsh-alpha-canary.yml) 每 6 小时按 tag 隔离探测 `alpha` 与 `next` 两个 dist-tag 并各自维护 tracking issue。推 `v*` tag 即发版，预发布版本走 npm 的 `next` tag。提交遵循 [Conventional Commits](https://www.conventionalcommits.org/)；欢迎在 [github.com/log-li/dsh-peakrate](https://github.com/log-li/dsh-peakrate) 提 issue 与 PR。
+[`.github/workflows/dsh-alpha-canary.yml`](./.github/workflows/dsh-alpha-canary.yml) 每 6 小时按 tag 隔离探测 `alpha` 与 `next` 两个 dist-tag：变红时新建 tracking issue，恢复变绿时发评论并自动关闭，再次变红则新建 issue。推 `v*` tag 即发版，预发布版本走 npm 的 `next` tag。提交遵循 [Conventional Commits](https://www.conventionalcommits.org/)；欢迎在 [github.com/log-li/dsh-peakrate](https://github.com/log-li/dsh-peakrate) 提 issue 与 PR。
 
 ## 许可
 

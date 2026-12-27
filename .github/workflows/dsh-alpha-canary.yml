@@ -111,8 +111,9 @@ jobs:
           CANARY_DIR: ${{ runner.temp }}/dsh-canary-${{ matrix.tag }}
         run: node scripts/dsh-canary.mjs report
 
-      # One tracking issue per dist-tag: same tag + version + status is not
-      # re-posted; a new failing version updates that tag's issue only.
+      # One open tracking issue per dist-tag: red opens/updates it, green posts
+      # a recovery comment and closes only that tag's issue; green with no open
+      # issue stays silent, and a new regression opens a fresh issue.
       # GH_TOKEN is scoped to this step only (github-actions[bot] identity).
       - name: Deduplicate and publish tracking issue
         env:

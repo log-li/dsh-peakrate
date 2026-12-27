@@ -102,7 +102,7 @@ Requires a build providing `conversation.input.model` (0.3.x) or `conversation.i
 
 On 0.4.x the native search, Team, mobile and detail-pane features stay intact; the older fork remains only as an automatic 0.3.x fallback and can be removed when 0.3.x support ends ([issue #2](https://github.com/log-li/dsh-peakrate/issues/2)).
 
-[`.github/workflows/dsh-alpha-canary.yml`](./.github/workflows/dsh-alpha-canary.yml) probes the `alpha` and `next` dist-tags every 6 hours in tag-isolated jobs and tracking issues. Releases are cut by pushing a `v*` tag; prereleases go to npm's `next` tag. Commits follow [Conventional Commits](https://www.conventionalcommits.org/); issues and PRs are welcome at [github.com/log-li/dsh-peakrate](https://github.com/log-li/dsh-peakrate).
+[`.github/workflows/dsh-alpha-canary.yml`](./.github/workflows/dsh-alpha-canary.yml) probes the `alpha` and `next` dist-tags every 6 hours in tag-isolated jobs: a red tag opens a tracking issue, recovery to green posts a comment and auto-closes it, and a later regression opens a new issue. Releases are cut by pushing a `v*` tag; prereleases go to npm's `next` tag. Commits follow [Conventional Commits](https://www.conventionalcommits.org/); issues and PRs are welcome at [github.com/log-li/dsh-peakrate](https://github.com/log-li/dsh-peakrate).
 
 ## License
 
