@@ -65,6 +65,9 @@ jobs:
           VER=$(node -p 'require("./package.json").version')
           if npm view "$NAME@$VER" version >/dev/null 2>&1; then
             echo "::notice::$NAME@$VER is already on the registry — skipping publish."
+          elif [[ "$VER" == *-* ]]; then
+            # Prerelease versions must never land on the `latest` dist-tag.
+            npm publish --provenance --tag next
           else
             npm publish --provenance
           fi

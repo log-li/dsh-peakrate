@@ -370,11 +370,13 @@ period 名 + `allDay` 窗口未消费（已映射的 zai 系当场显示错倍�
     `test/i18n.test.ts` 静态强制。
   - 官方 Desktop App（`0.1.7-rc.2`）与 Linux/Windows 未验证。
 
-### 5.0.2 DSH 0.4.0-alpha.1 兼容草稿（待拍板，未对外生效）
+### 5.0.2 DSH 0.4.0-rc.1 兼容收尾草稿（待拍板，未发布）
 
+- **基线核对**：npm dist-tag `next` = `@deepseek-ai/dsh@0.4.0-rc.1`（2026-12-26T16:31:22Z），依赖 `cordis@~4.3.0`（已发布 `4.3.0`）与 `schemastery@~3.21.0`（已发布 `3.21.0`）。相对 `0.4.0-alpha.1`（cordis `4.2.2-alpha.3` / schemastery `3.20.2-alpha.3`），这两个宿主键从 prerelease 转为稳定版，已被现有 `>=4 <5` / `>=3 <4` 双模式覆盖；`dsh-client-ui-model-selection@0.4.0-rc.1` 相对 `0.4.0-alpha.1` 仅 `index.ts` 4 行变化（CommandUi 类型包改名 + `scope.get('commandUi')` → `scope.commandUi`），`ModelSelect.tsx` / `slots.ts` / `directory.ts` 零变化。
 - **peer 双兼容**：`package.json` 的 `peerDependencies` 追加 prerelease 分支 —— cordis `>=4 <5 || >=4.2.2-alpha.1 <5`、schemastery `>=3 <4 || >=3.20.2-alpha.1 <4`，并新增可选 peer `@deepseek-ai/dsh`：`>=0.1.7-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`（拒绝 `0.5.0-alpha.1`）。默认与 `includePrerelease: true` 双模式实测均通过。
-- **`remote.session` 服务键**：0.4 alpha 的 cordis 把注入名与提供方键中的 `.` 归一化成 `:`（官方 inject 改为 `remote:session`），而 0.3.x（cordis 4.0.2 / 4.2.1）无归一化且要求**每个** inject 键都有实现。实测双列 `remote.session` + `remote:session` 会让 0.3.x client fiber 静默停在 INACTIVE，故**保留单个 `remote.session`** 实现双兼容，并在 `test/bundle-contract.test.ts` 钉死禁止双列。
-- **ModelSelect 差异（未改代码，待维护者拍板）**：官方 `0.4.0-alpha.1` 的 `conversation.input.model` 新增 `label` / `teamIcon` / `options` / `pane` 四个子槽、`resolveText`、`useProjection` / `useMobile` / `useDocumentPortal`、`MenuGroup` 与菜单内模糊搜索（`@deepseek-ai/dsh-util-text-search`）、catalog badge 文案、详情面板与移动端紧凑触发。本插件 fork 仍基于 `0.1.7-rc.2`，属破坏性重 fork 差异，不做半吊子增量修补；方案 A（重 fork 0.4）与方案 B（子槽兼容过渡）见跟踪材料。0.4 alpha 下的选择器接管**尚未在真实 web shell 肉眼验证**。
+- **`remote.session` 服务键**：0.4 的 cordis（`4.2.2-alpha.3` 与 `4.3.0` 均同）把注入名与提供方键中的 `.` 归一化成 `:`（官方 inject 改为 `remote:session`），而 0.3.x（cordis 4.0.2 / 4.2.1）无归一化且要求**每个** inject 键都有实现。实测双列 `remote.session` + `remote:session` 会让 0.3.x client fiber 静默停在 INACTIVE，故**保留单个 `remote.session`** 实现双兼容，并在 `test/bundle-contract.test.ts` 钉死禁止双列。
+- **ModelSelect 差异（未改代码，待维护者拍板，见 [issue #2](https://github.com/log-li/dsh-peakrate/issues/2)）**：官方 `0.4.0-rc.1` 的 `conversation.input.model` 新增 `label` / `teamIcon` / `options` / `pane` 四个子槽、`resolveText`、`useProjection` / `useMobile` / `useDocumentPortal`、`MenuGroup` 与菜单内模糊搜索（`@deepseek-ai/dsh-util-text-search`）、catalog badge 文案、详情面板与移动端紧凑触发；官方 `modelSelectable()` 也允许 `continuable` 子代理。本插件 fork 仍基于 `0.1.7-rc.2`（与 rc.1 官方 `ModelSelect.tsx` 差异约 1162 行增改），属破坏性重 fork 差异。
+- **rc.1 无头 web shell 实测**：孤立 profile 加载零控制台/pageerror，`conversation.input.left` 徽章、`/peakrate/catalog`（200，20 profiles）与 `plugins.bundle.config` 设置卡片正常；根面板与菜单能打开、Escape 可关；与「禁用插件」对照组一致，隔离 profile 无模型目录时两边均显示「No models available.」。**仍需人工肉眼确认**的是：有真实模型目录时菜单内逐行倍率徽章、rc.1 四个子槽与搜索/Team/移动端视觉、以及实际切换模型。方案 A（以 rc.1 官方为基线完整重 fork，约千行级，功能超集最稳，需双版本分支或运行时适配器）与方案 B（现有 fork 补四子槽声明 + `renderSlot`/`resolveText` 透传，约几十至百行，保留 0.3.x，但仍缺搜索/Team/移动端，非完整超集）待拍板。
 
 ### 5.1 载体（历史）：**可加性槽位，不遮蔽自带 UI**（2026-09-12 首次修订）
 
@@ -663,9 +665,13 @@ Linux/Windows、中文界面下的实机文案。
 
 ## 13. 变更历史
 
+### 2026-12-27 — 0.4.0-rc.1 兼容收尾（双兼容 0.3.x，未发布）
+
+- 详见 §5.0.2：核对 dist-tag `next` = `0.4.0-rc.1`（cordis `4.3.0` / schemastery `3.21.0`）；同步 `package-lock.json` 与文档；双环境全门禁 + Cordis 宿主探针 + 无头 web shell 对照组验证通过；`ModelSelect` 重 fork 决策仍留待拍板（[issue #2](https://github.com/log-li/dsh-peakrate/issues/2)）。
+
 ### 2026-12-25 — 0.4.0-alpha.1 兼容分支草稿（双兼容 0.3.x，未发布）
 
-- 详见 §5.0.2：扩展三个 peer 依赖范围并通过双模式 semver 矩阵实测；确认 `remote.session` 单键为正确双兼容写法、双列会破坏 0.3.x；同步 README / AGENTS.md / 契约测试；`ModelSelect` 0.4 差异留待拍板。
+- 扩展三个 peer 依赖范围并通过双模式 semver 矩阵实测；确认 `remote.session` 单键为正确双兼容写法、双列会破坏 0.3.x；同步 README / AGENTS.md / 契约测试；`ModelSelect` 0.4 差异留待拍板。
 
 ### 2026-09-30 — 补 `deepseek-account` 映射 + hover 卡背景 + 记录节假日缺口
 

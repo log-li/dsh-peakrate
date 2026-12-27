@@ -238,16 +238,17 @@ model id ─────┘          ├─► profile ─► schedule ─► �
 | | |
 |---|---|
 | **DeepSeek Harness** | macOS 上的 `0.1.7-rc.2` |
+| **0.4 线** | `@deepseek-ai/dsh@0.4.0-rc.1`（`cordis@4.3.0`、`schemastery@3.21.0`）隔离沙箱与无头 web shell：bundle 加载零控制台/页面错误，工具行徽章、`/peakrate/catalog`、设置卡片正常；0.3.x 双兼容保持 |
 | **安装路径** | 用**已发布的 npm 包**在一个**新建 profile** 上做过端到端验证（`dsh plugin --profile … add dsh-peakrate`）—— bundle 注册、目录路由、三处呈现、控制台零错误 |
-| **尚未验证** | 其他 DSH 版本；Linux 与 Windows；已经自定义过模型选择器的 profile |
+| **尚未验证** | 0.4 选择器菜单内逐行倍率徽章（隔离 profile 没有模型目录，插件与对照组均显示「No models available.」）；Linux 与 Windows；已经自定义过模型选择器的 profile |
 
 最可能出问题的是**选择器接管**：它替换的是一个 shipped-UI 槽位，因此上游一旦改动选择器结构，就需要刷新移植。移植所依据的版本记录在 `src/client/ModelSelect.tsx`。
 
-### peer 范围与 0.4 alpha 状态
+### peer 范围与 0.4 RC 状态
 
 - 可选 peer `@deepseek-ai/dsh` 覆盖 `>=0.1.7-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`；`@deepseek-ai/cordis` 允许 `>=4 <5 || >=4.2.2-alpha.1 <5`；`@deepseek-ai/schemastery` 允许 `>=3 <4 || >=3.20.2-alpha.1 <4`。三者在 `includePrerelease: true` 下同样通过，并分别拒绝 `0.5.0-alpha.1` / `5.0.0-alpha.1` / `4.0.0-alpha.1`。
-- 在 0.3.x 基线与 `@deepseek-ai/dsh@0.4.0-alpha.1`（配 `cordis@4.2.2-alpha.3`、`schemastery@3.20.2-alpha.3`）隔离沙箱下，typecheck、单测、构建与独立 Cordis 宿主加载探针均通过。
-- **0.4 alpha 已知缺口**：随包分发的 `ModelSelect` 移植仍基于 `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`。上游 0.4 alpha 新增了四个 `conversation.input.model.*` 子槽、菜单内搜索、`resolveText` 以及移动端/详情面板 props。是否重移植还是做子槽兼容过渡待维护者拍板，因此 0.4 alpha 下的选择器接管**尚未在真实 web shell 肉眼验证**。
+- 在 0.3.x 基线与 `@deepseek-ai/dsh@0.4.0-rc.1`（配 `cordis@4.3.0`、`schemastery@3.21.0`）隔离沙箱下，normal `npm install` 无 ERESOLVE，typecheck、单测（211）、构建、独立 Cordis 宿主加载探针（20 profiles + `loader/volatile-update`）与无头 web shell 加载均通过。
+- **0.4 已知缺口**：随包分发的 `ModelSelect` 移植仍基于 `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`，而 0.4 新增了四个 `conversation.input.model.*` 子槽、菜单内搜索、`resolveText` 以及移动端/详情面板 props。它在 0.4.0-rc.1 上不报错，但不是 0.4 官方选择器的功能超集；是否重移植还是做子槽兼容过渡待维护者拍板（[issue #2](https://github.com/log-li/dsh-peakrate/issues/2)）。
 - 需要提供 `conversation.input.model` 与 `plugins.bundle.config` 槽位的 DeepSeek Harness 构建。选择器移植自 `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`。
 - **提交**遵循 [Conventional Commits](https://www.conventionalcommits.org/)；变更日志遵循 [Keep a Changelog](https://keepachangelog.com/)。
 - **发版**：推一个 `v*` tag 即触发 [release workflow](./.github/workflows/release.yml) —— 跑 typecheck 与测试、构建、带 provenance 发布到 npm，并从 `CHANGELOG.md` 生成 GitHub Release。

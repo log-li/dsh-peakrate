@@ -242,16 +242,17 @@ The model-selector takeover ships a complete superset of the official component 
 | | |
 |---|---|
 | **DeepSeek Harness** | `0.1.7-rc.2` on macOS |
+| **0.4 line** | `@deepseek-ai/dsh@0.4.0-rc.1` (`cordis@4.3.0`, `schemastery@3.21.0`) in an isolated sandbox + headless web shell: bundle loads with zero console/page errors, composer badge, `/peakrate/catalog` and the settings card render; 0.3.x dual compatibility preserved |
 | **Install path** | verified end-to-end on a **freshly created profile** using the published npm package (`dsh plugin --profile … add dsh-peakrate`) — bundle registration, the catalog route, all three surfaces and a clean console |
-| **Not yet verified** | other DSH versions; Linux and Windows; profiles that already customise the model selector |
+| **Not yet verified** | per-model rate badges in the 0.4 selector menu with a populated catalog (the isolated profile has no model catalog, so both plugin and control show "No models available."); Linux and Windows; profiles that already customise the model selector |
 
 The most likely thing to break is the selector takeover: it replaces a shipped-UI slot, so an upstream release that changes the picker's structure needs the port refreshed. The revision the port was taken from is recorded in `src/client/ModelSelect.tsx`.
 
-### Peer range and 0.4 alpha status
+### Peer range and 0.4 RC status
 
 - Optional peer `@deepseek-ai/dsh` covers `>=0.1.7-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`; `@deepseek-ai/cordis` allows `>=4 <5 || >=4.2.2-alpha.1 <5`; `@deepseek-ai/schemastery` allows `>=3 <4 || >=3.20.2-alpha.1 <4`. All three also pass with `includePrerelease: true` and reject `0.5.0-alpha.1` / `5.0.0-alpha.1` / `4.0.0-alpha.1` respectively.
-- Typecheck, unit tests, build and an isolated Cordis host probe pass on both the 0.3.x baseline and `@deepseek-ai/dsh@0.4.0-alpha.1` (with `cordis@4.2.2-alpha.3`, `schemastery@3.20.2-alpha.3`).
-- **Known gap on 0.4 alpha**: the shipped `ModelSelect` port still follows `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`. Upstream 0.4 alpha added four `conversation.input.model.*` sub-slots, in-menu search, `resolveText`, and mobile/detail-pane props. Re-porting vs. transitional sub-slot support is pending a maintainer decision, so the 0.4 alpha selector takeover has **not** been verified in a real web shell yet.
+- Normal `npm install`, typecheck, unit tests (211), build, an isolated Cordis host probe (`peakrate` service with 20 profiles + `loader/volatile-update`) and a headless web-shell load pass on both the 0.3.x baseline and `@deepseek-ai/dsh@0.4.0-rc.1` (`cordis@4.3.0`, `schemastery@3.21.0`).
+- **Known gap on 0.4**: the shipped `ModelSelect` port still follows `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`, while 0.4 added four `conversation.input.model.*` sub-slots, in-menu search, `resolveText`, and mobile/detail-pane props. It does not crash on 0.4.0-rc.1, but it is not a functional superset of the 0.4 official picker. Re-porting vs. transitional sub-slot support is pending a maintainer decision ([issue #2](https://github.com/log-li/dsh-peakrate/issues/2)).
 - Requires a DeepSeek Harness build providing the `conversation.input.model` and `plugins.bundle.config` slots. Upstream selector ported from `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`.
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/). The changelog follows [Keep a Changelog](https://keepachangelog.com/).
 

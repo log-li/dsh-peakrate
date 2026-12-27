@@ -20,7 +20,8 @@ const LOGS = join(WORK, 'logs')
 const CACHE = join(WORK, 'cache')
 const SEMVER = join(WORK, 'tools', 'node_modules', 'semver')
 const GATES = ['install_normal', 'install_legacy', 'typecheck', 'build', 'test']
-const STATE_MARKER = /<!-- dsh-canary-state: (\{[^}]*\}) -->/
+/** Per-dist-tag state marker regex: never match another tag's tracking issue. */
+const stateMarker = (tag) => new RegExp(`<!-- dsh-canary-state: (\\{[^}]*"tag"\\s*:\\s*"${safeTag(tag)}"[^}]*\\}) -->`)
 
 const cmd = (file, args, opts = {}) =>
   spawnSync(file, args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, ...opts })
@@ -227,7 +228,7 @@ function report() {
   const gateCell = (k) => !validResult(results, k) ? 'NOT RUN' : (results[k].ok ? 'PASS' : 'FAIL')
   const lines = [
     marker,
-    `## dsh-alpha-canary · @deepseek-ai/dsh@${state.version} — ${status}`,
+    `## dsh canary (${state.tag}) · @deepseek-ai/dsh@${state.version} — ${status}`,
     '',
     `- Dist-tag: \`${state.tag}\` | Checked (UTC): \`${state.checkedAt}\``,
     `- Upstream release: ${state.releaseUrl}`,
@@ -317,8 +318,10 @@ function issue() {
   const prevPath = join(CACHE, 'state.json')
   const prev = existsSync(prevPath) ? readJson(prevPath) : null
   const issues = listTrackingIssues()
-  const tracking = issues.find((i) => STATE_MARKER.test(i.body)) || issues[0]
-  const markerMatch = tracking?.body.match(STATE_MARKER)
+  // Strictly per-tag: never fall back to issues[0], which may belong to another tag.
+  const marker = stateMarker(state.tag)
+  const tracking = issues.find((i) => marker.test(i.body))
+  const markerMatch = tracking?.body.match(marker)
   let trackingState = null
   if (markerMatch) {
     try { trackingState = JSON.parse(markerMatch[1]) } catch { trackingState = null }
@@ -327,14 +330,14 @@ function issue() {
   console.log(`previous=${prev?.version}/${prev?.status} tracking=${tracking?.number ?? 'none'}/${trackingState?.version ?? 'none'}/${trackingState?.status ?? 'none'} current=${state.version}/${status}`)
 
   const summary = readFileSync(join(WORK, 'summary.md'), 'utf8')
-  const title = `dsh canary: @deepseek-ai/dsh@${state.version} (${status})`
+  const title = `dsh canary (${state.tag}): @deepseek-ai/dsh@${state.version} (${status})`
   const bodyPath = join(WORK, 'issue-body.md')
   writeFileSync(bodyPath, summary)
 
   // The issue body marker is authoritative for dedupe; run-specific URLs in
   // the summary must not cause an edit on every scheduled run.
   const bodyUpToDate = Boolean(tracking && trackingState &&
-    trackingState.version === state.version && trackingState.status === status)
+    trackingState.tag === state.tag && trackingState.version === state.version && trackingState.status === status)
   const prevStatus = trackingState?.status ?? null
   const prevVersion = trackingState?.version ?? null
   // A status change or a new version is a transition worth one notification
@@ -342,7 +345,7 @@ function issue() {
   const isTransition = Boolean(tracking) && (
     status === 'green' ? prevStatus !== 'green' : (prevStatus !== status || prevVersion !== state.version)
   )
-  const transitionTag = `<!-- dsh-canary-transition: ${state.version}:${status} -->`
+  const transitionTag = `<!-- dsh-canary-transition: ${state.tag}:${state.version}:${status} -->`
   const comments = tracking ? issueComments(tracking.number) : []
   const alreadyCommented = comments.some((c) => c.includes(transitionTag))
 
@@ -361,7 +364,12 @@ function issue() {
   }
 
   if (!tracking) {
-    gh(['label', 'create', 'dsh-canary', '--color', 'd93f0b', '--description', 'Upstream DSH canary compatibility tracking'])
+    if (gh(['label', 'view', 'dsh-canary']).status !== 0) {
+      const lr = gh(['label', 'create', 'dsh-canary', '--color', 'd93f0b', '--description', 'Upstream DSH canary compatibility tracking'])
+      if (lr.status !== 0 && !/already exists/i.test((lr.stderr || '') + (lr.stdout || ''))) {
+        throw new Error(`gh label create failed: ${sanitize((lr.stderr || lr.stdout))}`)
+      }
+    }
     const r = gh(['issue', 'create', '--label', 'dsh-canary', '--title', title, '--body-file', bodyPath])
     if (r.status !== 0) throw new Error(`gh issue create failed: ${sanitize(r.stderr || r.stdout)}`)
     console.log('created tracking issue')
