@@ -311,6 +311,8 @@ function issueComments(number) {
 function issue() {
   const state = readJson(join(WORK, 'state.json'))
   const status = readJson(join(WORK, 'status.json')).status
+  const tag = safeTag(state.tag)
+  const version = safeVersion(state.version)
   if (process.env.DRY_RUN === 'true') {
     console.log('dry_run=true: no GitHub reads or writes')
     return
@@ -319,67 +321,84 @@ function issue() {
   const prev = existsSync(prevPath) ? readJson(prevPath) : null
   const issues = listTrackingIssues()
   // Strictly per-tag: never fall back to issues[0], which may belong to another tag.
-  const marker = stateMarker(state.tag)
-  const tracking = issues.find((i) => marker.test(i.body))
+  const marker = stateMarker(tag)
+  const tracking = issues.find((i) => {
+    const m = i.body.match(marker)
+    if (!m) return false
+    try { return JSON.parse(m[1]).tag === tag } catch { return false }
+  })
   const markerMatch = tracking?.body.match(marker)
   let trackingState = null
   if (markerMatch) {
     try { trackingState = JSON.parse(markerMatch[1]) } catch { trackingState = null }
   }
 
-  console.log(`previous=${prev?.version}/${prev?.status} tracking=${tracking?.number ?? 'none'}/${trackingState?.version ?? 'none'}/${trackingState?.status ?? 'none'} current=${state.version}/${status}`)
+  console.log(`previous=${prev?.version}/${prev?.status} tracking=${tracking?.number ?? 'none'}/${trackingState?.version ?? 'none'}/${trackingState?.status ?? 'none'} current=${version}/${status}`)
 
   const summary = readFileSync(join(WORK, 'summary.md'), 'utf8')
-  const title = `dsh canary (${state.tag}): @deepseek-ai/dsh@${state.version} (${status})`
+  const title = `dsh canary (${tag}): @deepseek-ai/dsh@${version} (${status})`
   const bodyPath = join(WORK, 'issue-body.md')
   writeFileSync(bodyPath, summary)
 
   // The issue body marker is authoritative for dedupe; run-specific URLs in
   // the summary must not cause an edit on every scheduled run.
   const bodyUpToDate = Boolean(tracking && trackingState &&
-    trackingState.tag === state.tag && trackingState.version === state.version && trackingState.status === status)
+    trackingState.tag === tag && trackingState.version === version && trackingState.status === status)
   const prevStatus = trackingState?.status ?? null
   const prevVersion = trackingState?.version ?? null
   // A status change or a new version is a transition worth one notification
   // comment; repeated runs with the same version + status stay silent.
-  const isTransition = Boolean(tracking) && (
-    status === 'green' ? prevStatus !== 'green' : (prevStatus !== status || prevVersion !== state.version)
-  )
-  const transitionTag = `<!-- dsh-canary-transition: ${state.tag}:${state.version}:${status} -->`
+  const isTransition = Boolean(tracking) && (prevStatus !== status || prevVersion !== version)
+  const transitionTag = `<!-- dsh-canary-transition: ${tag}:${version}:${status} -->`
   const comments = tracking ? issueComments(tracking.number) : []
   const alreadyCommented = comments.some((c) => c.includes(transitionTag))
 
-  // Post the transition comment first: if body editing fails, the next run
-  // sees the old marker, skips the already-posted comment by tag, and retries
-  // the body edit without losing the notification.
-  if (isTransition && !alreadyCommented) {
-    const notePath = join(WORK, 'transition.md')
-    const note = status === 'green'
-      ? `${transitionTag}\nCanary is green on @deepseek-ai/dsh@${state.version} (${state.releaseUrl}). The tracking issue body now reflects this status; it is left open for the owner to close.`
-      : `${transitionTag}\nCanary status is now \`${status}\` on @deepseek-ai/dsh@${state.version}. See the updated tracking issue body for details.`
-    writeFileSync(notePath, note + '\n')
-    const r = gh(['issue', 'comment', String(tracking.number), '--body-file', notePath])
-    if (r.status !== 0) throw new Error(`gh issue comment failed: ${sanitize(r.stderr || r.stdout)}`)
-    console.log(`posted transition comment on #${tracking.number}`)
-  }
-
   if (!tracking) {
-    // gh 2.102.0 has no `gh label view`; --force creates or updates idempotently.
-    const lr = gh(['label', 'create', 'dsh-canary', '--color', 'd93f0b', '--description', 'Upstream DSH canary compatibility tracking', '--force'])
-    if (lr.status !== 0) throw new Error(`gh label create failed: ${sanitize((lr.stderr || lr.stdout))}`)
-    const r = gh(['issue', 'create', '--label', 'dsh-canary', '--title', title, '--body-file', bodyPath])
-    if (r.status !== 0) throw new Error(`gh issue create failed: ${sanitize(r.stderr || r.stdout)}`)
-    console.log('created tracking issue')
-  } else if (!bodyUpToDate) {
-    const r = gh(['issue', 'edit', String(tracking.number), '--title', title, '--body-file', bodyPath])
-    if (r.status !== 0) throw new Error(`gh issue edit failed: ${sanitize(r.stderr || r.stdout)}`)
-    console.log(`updated issue #${tracking.number} body and title`)
+    if (status === 'green') {
+      // Recovered and already closed; stay silent until the next regression.
+      console.log(`green with no open ${tag} tracking issue — no action`)
+    } else {
+      // gh 2.102.0 has no `gh label view`; --force creates or updates idempotently.
+      const lr = gh(['label', 'create', 'dsh-canary', '--color', 'd93f0b', '--description', 'Upstream DSH canary compatibility tracking', '--force'])
+      if (lr.status !== 0) throw new Error(`gh label create failed: ${sanitize((lr.stderr || lr.stdout))}`)
+      const r = gh(['issue', 'create', '--label', 'dsh-canary', '--title', title, '--body-file', bodyPath])
+      if (r.status !== 0) throw new Error(`gh issue create failed: ${sanitize(r.stderr || r.stdout)}`)
+      console.log('created tracking issue')
+    }
   } else {
-    console.log(`same version, status and body already tracked — no duplicate write`)
+    // Post the transition comment first: if body editing fails, the next run
+    // sees the old marker, skips the already-posted comment by tag, and retries
+    // the body edit without losing the notification.
+    if (isTransition && !alreadyCommented) {
+      const notePath = join(WORK, 'transition.md')
+      const note = status === 'green'
+        ? `${transitionTag}\nCanary recovered to green on \`${tag}\` at @deepseek-ai/dsh@${version} (${state.releaseUrl}). Closing this tracking issue; a new one will be created if it turns red again.`
+        : `${transitionTag}\nCanary status is now \`${status}\` on @deepseek-ai/dsh@${version}. See the updated tracking issue body for details.`
+      writeFileSync(notePath, note + '\n')
+      const r = gh(['issue', 'comment', String(tracking.number), '--body-file', notePath])
+      if (r.status !== 0) throw new Error(`gh issue comment failed: ${sanitize(r.stderr || r.stdout)}`)
+      console.log(`posted transition comment on #${tracking.number}`)
+    }
+
+    if (!bodyUpToDate) {
+      const r = gh(['issue', 'edit', String(tracking.number), '--title', title, '--body-file', bodyPath])
+      if (r.status !== 0) throw new Error(`gh issue edit failed: ${sanitize(r.stderr || r.stdout)}`)
+      console.log(`updated issue #${tracking.number} body and title`)
+    } else {
+      console.log(`same version, status and body already tracked — no duplicate write`)
+    }
+
+    // Close only this tag's tracking issue after the comment and body update
+    // succeed; always retry the close on subsequent green runs if it failed.
+    if (status === 'green') {
+      const r = gh(['issue', 'close', String(tracking.number)])
+      if (r.status !== 0) throw new Error(`gh issue close failed: ${sanitize(r.stderr || r.stdout)}`)
+      console.log(`closed recovered issue #${tracking.number}`)
+    }
   }
 
   mkdirSync(CACHE, { recursive: true })
-  writeJson(prevPath, { version: state.version, status, tag: state.tag, checkedAt: state.checkedAt })
+  writeJson(prevPath, { version, status, tag, checkedAt: state.checkedAt })
 }
 
 const mode = process.argv[2]
