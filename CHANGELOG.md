@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0-rc.1] - 2026-12-27
+
+### Added
+
+- **Support for `@deepseek-ai/dsh@0.4.0-rc.1` while keeping `0.3.x` compatibility.** Peer ranges cover both lines (including prerelease Cordis / Schemastery builds), the lockfile is in sync, and the client keeps a single `remote.session` inject key so both Cordis generations activate cleanly.
+- **Native model-label integration on 0.4.x.** Rate badges render through the official `conversation.input.model.label` inline sub-slot alongside the official model name and any existing provider badge, so native search, Team, mobile and detail-pane features stay intact. On `0.3.x` the plugin automatically falls back to the existing full selector fork.
+- **Dual-tag compatibility canary** probing both `alpha` and `next` in tag-isolated jobs and tracking issues, plus an offline coverage audit command (`npm run audit`).
+
+### Changed
+
+- **Prerelease publishing safety**: prereleases publish to npm's `next` dist-tag, GitHub Releases are marked as prereleases, and tag pushes are checked against `package.json` version.
+- **Both READMEs were streamlined** into symmetric, end-user-focused guides with a compact compatibility table.
+
 ## [0.3.1] - 2026-09-30
 
 ### Fixed
@@ -88,6 +101,19 @@ First public release.
 本项目的所有重要变更都记录在此文件。
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)， 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+
+## [0.4.0-rc.1] - 2026-12-27
+
+### 新增
+
+- **兼容 `@deepseek-ai/dsh@0.4.0-rc.1`，同时保留 `0.3.x` 兼容。** peer 范围覆盖两条线（含 Cordis / Schemastery 预发布版），锁文件已同步；客户端只声明单个 `remote.session` 注入键，两代 Cordis 都能正常激活。
+- **0.4.x 接入官方模型标签内联子插槽。** 倍率徽章通过 `conversation.input.model.label` 与官方模型名、原有 provider badge 一起渲染，原生搜索、Team、移动端与详情面板全部保留；`0.3.x` 自动回退到现有完整选择器 fork。
+- **双标签兼容巡检**同时探测 `alpha` 与 `next`，按 tag 隔离任务与 tracking issue；并提供离线覆盖审计命令 `npm run audit`。
+
+### 变更
+
+- **预发布保护**：预发布版本走 npm 的 `next` tag，GitHub Release 标记为预发布，并校验推送 tag 与 `package.json` 版本一致。
+- **中英 README 精简**为对称的面向使用者指南，附紧凑兼容性表。
 
 ## [0.3.1] - 2026-09-30
 
