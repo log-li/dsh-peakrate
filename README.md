@@ -24,7 +24,7 @@ Install from a local checkout with `dsh plugin --profile web add ./path/to/dsh-p
 
 **Restart `dsh web` after installing.** Then open **Plugins → `dsh-peakrate`** in the sidebar to see coverage and edit the refresh interval.
 
-> This plugin takes over the `conversation.input.model` slot, so the picker you open from the composer is its own component. See [Compatibility](#compatibility) for what that means on each DSH version.
+> On 0.4.x the plugin keeps the official picker and adds rate badges through the inline `conversation.input.model.label` sub-slot; on 0.3.x it falls back to its own full selector fork. See [Compatibility](#compatibility).
 
 ## What you see
 

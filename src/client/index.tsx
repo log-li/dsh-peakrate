@@ -497,8 +497,9 @@ export function apply(ctx: Context): void {
       )
     })
 
-    // —— 0.3.x 回退：slots.inject 在宿主声明提交后触发，此时 spec(LABEL_SLOT)
-    //    已能确定宿主是否支持；不支持才注册 fork，并监听 label 声明以便撤回。
+    // —— 0.3.x 回退：父槽声明时 label 子插槽未必已声明（取决于加载顺序），
+    //    所以这里只按当前 spec 安装临时 fork；一旦官方随后声明 label 子插槽，
+    //    上面的 label inject 回调会确定性撤回 fork，最终状态与加载顺序无关。
     slots.inject('conversation.input.model', () => {
       if (supportsModelLabelSlot(slots)) return
       disposeFork = slots.register(

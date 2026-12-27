@@ -24,7 +24,7 @@ dsh plugin --profile web add dsh-peakrate
 
 **装完请重启 `dsh web`。** 然后在侧栏 **Plugins（插件）→ `dsh-peakrate`** 查看覆盖情况、编辑刷新间隔。
 
-> 本插件接管了 `conversation.input.model` 槽位，你从 composer 打开的选择器是它自己的组件。各 DSH 版本下的具体表现见[兼容性](#兼容性)。
+> 0.4.x 保留官方选择器，通过 `conversation.input.model.label` 内联子插槽追加倍率徽章；0.3.x 自动回退到自带的选择器 fork。见[兼容性](#兼容性)。
 
 ## 你会看到什么
 
