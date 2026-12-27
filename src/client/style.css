@@ -338,3 +338,27 @@
   font-size: 12px;
   line-height: 18px;
 }
+
+/* 0.4.x conversation.input.model.label 内联子插槽：只加间距与原有 badge 外观 */
+.dsh-peakrate-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dsh-peakrate-label-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-peakrate-label-badge {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+  background: var(--dsw-alias-interactive-bg-hover);
+  border-radius: 6px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 18px;
+}

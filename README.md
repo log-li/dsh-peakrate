@@ -95,12 +95,12 @@ The catalog is [offpeakclock.com/pricing.json](https://offpeakclock.com/pricing.
 
 | DeepSeek Harness | Status |
 |---|---|
-| `0.1.7-rc.2` / `0.3.x` | Supported. The selector takeover is a full superset of the `0.1.7-rc.2` official picker; fresh-profile install verified end-to-end. |
-| `0.4.0-rc.1` (`cordis@4.3.0`, `schemastery@3.21.0`) | Supported: dual-mode peer ranges, build/tests, host probe and an isolated headless web shell (zero console/page errors, composer badge, catalog route, settings card) all pass. |
+| `0.1.7-rc.2` / `0.3.x` | Supported via the full `0.1.7-rc.2` selector fork (automatic fallback); fresh-profile install verified end-to-end. |
+| `0.4.0-rc.1` (`cordis@4.3.0`, `schemastery@3.21.0`) | Supported via the official picker + our `conversation.input.model.label` inline contribution; dual-mode peer ranges, build/tests, host probe and an isolated headless web shell all pass. |
 
-Requires a build providing the `conversation.input.model` and `plugins.bundle.config` slots. The plugin keeps a single `remote.session` inject key so `0.3.x` and `0.4` Cordis both activate cleanly.
+Requires a build providing `conversation.input.model` (0.3.x) or `conversation.input.model.label` (0.4.x) and `plugins.bundle.config`. The plugin keeps a single `remote.session` inject key so `0.3.x` and `0.4` Cordis both activate cleanly.
 
-**Model selector limitation on 0.4**: the forked picker works without crashing, but still follows `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2` and lacks 0.4's four new `conversation.input.model.*` child sub-slots (`label`, `teamIcon`, `options`, `pane`) and search / Team / mobile capabilities. It can later migrate to the official `conversation.input.model.label` sub-slot; tracked in [issue #2](https://github.com/log-li/dsh-peakrate/issues/2).
+On 0.4.x the native search, Team, mobile and detail-pane features stay intact; the older fork remains only as an automatic 0.3.x fallback and can be removed when 0.3.x support ends ([issue #2](https://github.com/log-li/dsh-peakrate/issues/2)).
 
 [`.github/workflows/dsh-alpha-canary.yml`](./.github/workflows/dsh-alpha-canary.yml) probes the `alpha` and `next` dist-tags every 6 hours in tag-isolated jobs and tracking issues. Releases are cut by pushing a `v*` tag; prereleases go to npm's `next` tag. Commits follow [Conventional Commits](https://www.conventionalcommits.org/); issues and PRs are welcome at [github.com/log-li/dsh-peakrate](https://github.com/log-li/dsh-peakrate).
 

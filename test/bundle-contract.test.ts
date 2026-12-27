@@ -45,7 +45,8 @@ function intentionalShadowing(): Record<string, string> {
 function loadBundle(): Record<string, unknown> {
   const code = readFileSync(clientBundle, 'utf8')
   const fakeReact = {
-    createElement: () => null,
+    createElement: (type: unknown, props: Record<string, unknown> | null, ...children: unknown[]) =>
+      ({ type, props: { ...props, children } }),
     useState: (v: unknown) => [typeof v === 'function' ? (v as () => unknown)() : v, () => {}],
     useEffect: () => {},
     useSyncExternalStore: (_s: unknown, get: () => unknown) => get(),
@@ -125,23 +126,46 @@ function captureReport(): {
   return { regs, namespaces }
 }
 
-/** 可按需定制 sessions 服务的捕获。 */
-function captureWith(sessions: {
-  subagentAddress: (sessionId: string) => unknown
-}): { regs: Registration[]; opts: () => Record<string, unknown>; namespaces: string[] } {
+/** 可按需定制 sessions 服务与宿主是否声明 label 子插槽的捕获。 */
+function captureWith(
+  sessions: { subagentAddress: (sessionId: string) => unknown },
+  labelSlot = false,
+): { regs: Registration[]; opts: () => Record<string, unknown>; namespaces: string[] } {
   const mod = loadBundle() as { apply: (ctx: unknown) => void }
   const out: Registration[] = []
   const namespaces: string[] = []
   let pendingSlot = ''
+  const declared = new Set([
+    'conversation.input.left',
+    'conversation.input.model',
+    'plugins.bundle.config',
+    ...(labelSlot ? ['conversation.input.model.label'] : []),
+  ])
 
   const slots = {
-    inject: (key: string, cb: () => () => void) => {
+    spec: (key: string) =>
+      key === 'conversation.input.model.label' && labelSlot
+        ? { kind: 'single', scope: 'session', inline: true }
+        : key === 'conversation.input.model' || key === 'conversation.input.left'
+          ? { kind: 'single' }
+          : undefined,
+    inject: (key: string, cb: () => (() => void) | void) => {
       pendingSlot = key
-      return cb()
+      if (!declared.has(key)) return () => {}
+      const dispose = cb()
+      return () => {
+        dispose?.()
+        for (let i = out.length - 1; i >= 0; i--) {
+          if (out[i]!.slot === key) out.splice(i, 1)
+        }
+      }
     },
     register: (opts: Record<string, unknown>, component?: unknown) => {
       out.push({ slot: pendingSlot, options: opts, component })
-      return () => {}
+      return () => {
+        const i = out.findIndex((r) => r.options === opts)
+        if (i >= 0) out.splice(i, 1)
+      }
     },
   }
   const modelDirectories = {
@@ -163,6 +187,8 @@ function captureWith(sessions: {
   const locale = {
     register: () => {},
     bind: () => (key: string) => key,
+    resolveText: (text: unknown) =>
+      typeof text === 'string' ? text : (text as Record<string, string>).en ?? '',
   }
 
   // 注入作用域：**以属性**暴露服务（cordis 的服务代理要求属性访问才绑定调用方
@@ -323,7 +349,7 @@ describe('★ 回归：绝不【意外】注册到会遮蔽自带 UI 的槽位',
       return component?.name ?? ''
     }
     expect(byName('conversation.input.left')).toBe('PeakrateChip')
-    expect(byName('conversation.input.model')).toBe('ModelSelect')
+    expect(byName('conversation.input.model')).toBe('ModelSelect') // 0.3.x 回退路径
     expect(byName('plugins.bundle.config')).toBe('PeakrateSettings')
   })
 
@@ -431,5 +457,117 @@ describe('★ 端到端：仍能算出正确判定（ollama 峰 / 官方谷）',
       'offPeak',
     )
     expect(mod.rateFor('ollama', 'glm-5.3', profiles, {}, now)).toBeUndefined()
+  })
+})
+
+/* ------------------------------------------------------------------ *
+ * 0.4.x 官方 conversation.input.model.label 子插槽路径
+ * ------------------------------------------------------------------ */
+
+/** 从假 React 元素树里收集所有文本与 title 属性。 */
+function inspectTree(node: unknown): { text: string[]; titles: string[]; tones: string[] } {
+  const text: string[] = []
+  const titles: string[] = []
+  const tones: string[] = []
+  const walk = (n: unknown): void => {
+    if (n === null || n === undefined || typeof n !== 'object') {
+      if (n !== null && n !== undefined) text.push(String(n))
+      return
+    }
+    if (Array.isArray(n)) {
+      for (const item of n) walk(item)
+      return
+    }
+    const el = n as { props?: Record<string, unknown> }
+    const props = el.props ?? {}
+    if (typeof props.title === 'string') titles.push(props.title)
+    if (typeof props['data-tone'] === 'string') tones.push(props['data-tone'])
+    if (props.children !== undefined) walk(props.children)
+  }
+  walk(node)
+  return { text, titles, tones }
+}
+
+describe('★ 0.4.x：conversation.input.model.label 内联子插槽（不遮蔽官方选择器）', () => {
+  it('导出 LABEL_SLOT 与 supportsModelLabelSlot，按 slots.spec 确定性判定宿主', () => {
+    const mod = loadBundle() as {
+      LABEL_SLOT: string
+      supportsModelLabelSlot: (slots: { spec?: (key: string) => { kind?: string } | undefined }) => boolean
+    }
+    expect(mod.LABEL_SLOT).toBe('conversation.input.model.label')
+    expect(mod.supportsModelLabelSlot({ spec: () => ({ kind: 'single' }) })).toBe(true)
+    expect(mod.supportsModelLabelSlot({ spec: () => undefined })).toBe(false)
+    expect(mod.supportsModelLabelSlot({})).toBe(false)
+  })
+
+  it('0.4.x 只追加 label 子插槽，绝不注册 conversation.input.model（零遮蔽）', () => {
+    const regs = captureWith({ subagentAddress: () => undefined }, true).regs
+    expect(regs.map((r) => r.slot).sort()).toEqual([
+      'conversation.input.left',
+      'conversation.input.model.label',
+      'plugins.bundle.config',
+    ])
+    const label = regs.find((r) => r.slot === 'conversation.input.model.label')
+    expect(label?.options.name).toBe('conversation.input.model.label')
+    // priority: 1 让出更高优先级，避免与第三方 label 贡献发生 single 冲突
+    expect(label?.options.priority).toBe(1)
+    expect((label?.component as { name?: string })?.name).toBe('ModelLabel')
+    expect((label?.options.inject as () => Record<string, unknown>)().resolveText).toBeTypeOf('function')
+  })
+
+  it('0.3.x 宿主自动回退 fork（priority: -1），不注册 label 子插槽', () => {
+    const regs = captureWith({ subagentAddress: () => undefined }, false).regs
+    expect(regs.map((r) => r.slot)).not.toContain('conversation.input.model.label')
+    expect(regs.find((r) => r.slot === 'conversation.input.model')?.options.priority).toBe(-1)
+  })
+
+  it('ModelLabel 对 trigger / menu / option 三种 placement 均渲染官方名、原 badge 与倍率徽章', () => {
+    const regs = captureWith({ subagentAddress: () => undefined }, true).regs
+    const label = regs.find((r) => r.slot === 'conversation.input.model.label')!
+    const face = (label.options.inject as () => Record<string, unknown>)()
+    const ModelLabel = label.component as (props: Record<string, unknown>) => unknown
+
+    for (const placement of ['trigger', 'menu', 'option']) {
+      const tree = ModelLabel({
+        provider: { id: 'ollama', name: 'Ollama' },
+        model: {
+          id: 'deepseek-v4-flash:0731',
+          name: 'DeepSeek-V41-Flash',
+          badge: { text: { en: 'Free' }, tone: 'success' },
+        },
+        placement,
+        selected: placement === 'trigger',
+        profiles: face.profiles,
+        config: face.config,
+        t: face.t,
+        resolveText: face.resolveText,
+      })
+      const out = inspectTree(tree)
+      expect(out.text, placement).toContain('DeepSeek-V41-Flash')
+      expect(out.text, placement).toContain('Free') // 保留原有 model.badge
+      expect(out.tones, placement).toContain('success')
+      expect(out.text.some((s) => s.includes('1×')), placement).toBe(true) // 倍率徽章
+      expect(out.titles.some((s) => s.includes('DeepSeek-V41-Flash')), placement).toBe(true) // 内层 title 详情
+    }
+  })
+
+  it('未命中 profile 的官方模型只显示官方名与 badge，不追加倍率徽章', () => {
+    const regs = captureWith({ subagentAddress: () => undefined }, true).regs
+    const label = regs.find((r) => r.slot === 'conversation.input.model.label')!
+    const face = (label.options.inject as () => Record<string, unknown>)()
+    const ModelLabel = label.component as (props: Record<string, unknown>) => unknown
+    const tree = ModelLabel({
+      provider: { id: 'ollama', name: 'Ollama' },
+      model: { id: 'glm-5.3', name: 'GLM 5.3' },
+      placement: 'option',
+      selected: false,
+      profiles: face.profiles,
+      config: face.config,
+      t: face.t,
+      resolveText: face.resolveText,
+    })
+    const out = inspectTree(tree)
+    expect(out.text).toEqual(['GLM 5.3'])
+    expect(out.titles).toEqual([])
   })
 })

@@ -95,12 +95,12 @@ dsh plugin --profile web add dsh-peakrate
 
 | DeepSeek Harness | 状态 |
 |---|---|
-| `0.1.7-rc.2` / `0.3.x` | 支持。选择器接管对 `0.1.7-rc.2` 官方组件是完整超集；新 profile 安装已端到端验证。 |
-| `0.4.0-rc.1`（`cordis@4.3.0`、`schemastery@3.21.0`） | 支持：双模式 peer 范围、构建与单测、宿主加载探针及隔离无头 web shell（零控制台/页面错误、工具行徽章、目录路由、设置卡片）均通过。 |
+| `0.1.7-rc.2` / `0.3.x` | 支持，自动回退到 `0.1.7-rc.2` 完整选择器 fork；新 profile 安装已端到端验证。 |
+| `0.4.0-rc.1`（`cordis@4.3.0`、`schemastery@3.21.0`） | 支持，使用官方选择器 + `conversation.input.model.label` 内联贡献；双模式 peer 范围、构建与单测、宿主加载探针及隔离无头 web shell 均通过。 |
 
-需要构建提供 `conversation.input.model` 与 `plugins.bundle.config` 槽位。插件只声明单个 `remote.session` 注入键，让 `0.3.x` 与 `0.4` 的 Cordis 都能正常激活。
+需要构建提供 `conversation.input.model`（0.3.x）或 `conversation.input.model.label`（0.4.x）与 `plugins.bundle.config` 槽位。插件只声明单个 `remote.session` 注入键，让 `0.3.x` 与 `0.4` 的 Cordis 都能正常激活。
 
-**0.4 下的选择器限制**：移植版可正常使用、不崩溃，但仍基于 `@deepseek-ai/dsh-client-ui-model-selection@0.1.7-rc.2`，暂缺 0.4 新增的四个 `conversation.input.model.*` 子插槽（`label` / `teamIcon` / `options` / `pane`）与搜索 / 团队 / 移动端能力。后续可迁至官方 `conversation.input.model.label` 子插槽，见 [issue #2](https://github.com/log-li/dsh-peakrate/issues/2)。
+0.4.x 下原生搜索、Team、移动端与详情面板全部保留；旧 fork 仅作为 0.3.x 自动回退保留，弃用 0.3.x 后即可删除（[issue #2](https://github.com/log-li/dsh-peakrate/issues/2)）。
 
 [`.github/workflows/dsh-alpha-canary.yml`](./.github/workflows/dsh-alpha-canary.yml) 每 6 小时按 tag 隔离探测 `alpha` 与 `next` 两个 dist-tag 并各自维护 tracking issue。推 `v*` tag 即发版，预发布版本走 npm 的 `next` tag。提交遵循 [Conventional Commits](https://www.conventionalcommits.org/)；欢迎在 [github.com/log-li/dsh-peakrate](https://github.com/log-li/dsh-peakrate) 提 issue 与 PR。
 
