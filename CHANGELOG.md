@@ -4,12 +4,12 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.4.0-rc.2] - 2026-12-29
+## [0.4.0] - 2026-12-29
 
 ### Fixed
 
-- **Verified `@deepseek-ai/dsh@0.4.0-rc.2` compatibility** (`cordis@4.3.0`, `schemastery@3.21.0`): dual-mode peer ranges, both install modes, typecheck, build, all 221 tests, canary `next` gate and isolated headless web shells on 0.4.0-rc.2 (inline label sub-slot) and 0.1.7-rc.2 (fork fallback) all pass; 0.3.x dual compatibility is unchanged.
-- **Canary no longer resolves `next` alpha Cordis / Schemastery for stable ranges.** A prerelease such as `cordis@4.3.1-alpha.1` used to override `4.3.0` for `~4.3.0` and break normal peer installs; probe now prefers npm's stable resolution and falls back to prereleases only when required.
+- **Stable 0.4.0 release, verified on `@deepseek-ai/dsh@0.4.0-rc.2`** (`cordis@4.3.0`, `schemastery@3.21.0`): dual-mode peer ranges, both install modes, typecheck, build, all 221 tests, canary `next` gate, the coverage audit, isolated headless web shells on 0.4.0-rc.2 / 0.3.0-rc.2 (inline label sub-slot) and 0.1.7-rc.2 (fork fallback), and real-model browser turns all pass; 0.3.x dual compatibility is unchanged.
+- **Canary no longer resolves `next` alpha Cordis / Schemastery for stable ranges.** A prerelease such as `cordis@4.3.1-alpha.1` used to override `4.3.0` for `~4.3.0` and break normal peer installs; the probe now uses npm's default semver resolution with no `includePrerelease` fallback.
 - **Model-label contract test now pins the clock** to Monday 13:00 UTC instead of asserting the badge at wall-clock time, removing a peak-window flake.
 
 ## [0.4.0-rc.1] - 2026-12-27
@@ -110,12 +110,12 @@ First public release.
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)， 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [0.4.0-rc.2] - 2026-12-29
+## [0.4.0] - 2026-12-29
 
 ### 修复
 
-- **完成 `@deepseek-ai/dsh@0.4.0-rc.2` 兼容性验证**（`cordis@4.3.0`、`schemastery@3.21.0`）：双模式 peer 范围、两种安装模式、typecheck、构建、全部 221 项单测、canary `next` 门禁，以及 0.4.0-rc.2（内联 label 子插槽）与 0.1.7-rc.2（fork 回退）的隔离无头 web shell 全部通过；0.3.x 双兼容未变。
-- **canary 不再为稳定范围解析到 `next` alpha 版 Cordis / Schemastery。** 此前 `cordis@4.3.1-alpha.1` 会盖过 `~4.3.0` 的 `4.3.0` 并让正常 peer 安装失败；现在优先按 npm 的稳定版解析，仅在范围要求时回退到预发布。
+- **0.4.0 稳定版发布，基于 `@deepseek-ai/dsh@0.4.0-rc.2` 完成兼容性验证**（`cordis@4.3.0`、`schemastery@3.21.0`）：双模式 peer 范围、两种安装模式、typecheck、构建、全部 221 项单测、canary `next` 门禁、覆盖穷举审计，以及 0.4.0-rc.2 / 0.3.0-rc.2（内联 label 子插槽）与 0.1.7-rc.2（fork 回退）的隔离无头 web shell 与真实模型对话全部通过；0.3.x 双兼容未变。
+- **canary 不再为稳定范围解析到 `next` alpha 版 Cordis / Schemastery。** 此前 `cordis@4.3.1-alpha.1` 会盖过 `~4.3.0` 的 `4.3.0` 并让正常 peer 安装失败；现在按 npm 默认 semver 解析，不再回退到 `includePrerelease`。
 - **模型标签契约测试钉死时钟**为周一 13:00 UTC，不再按运行时的真实时刻断言倍率，消除峰时窗口下的偶发失败。
 
 ## [0.4.0-rc.1] - 2026-12-27

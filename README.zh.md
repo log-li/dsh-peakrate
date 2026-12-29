@@ -97,7 +97,7 @@ dsh plugin --profile web add dsh-peakrate
 |---|---|
 | `0.1.7-rc.2` / 较旧的 `0.3.x` | 支持，自动回退到 `0.1.7-rc.2` 完整选择器 fork；新 profile 安装已端到端验证。 |
 | `0.3.0-rc.2`+ | 支持，使用官方选择器 + `conversation.input.model.label` 内联贡献；构建与单测、隔离无头 web shell 均通过。 |
-| `0.4.0-rc.1`–`0.4.0-rc.2`（`cordis@4.3.0`、`schemastery@3.21.0`） | 同上内联贡献；双模式 peer 范围、构建与单测、宿主加载探针及隔离无头 web shell 均通过。 |
+| `0.4.0-rc.1`–`0.4.0`（`cordis@4.3.0`、`schemastery@3.21.0`） | 同上内联贡献；双模式 peer 范围、构建与单测、宿主加载探针及隔离无头 web shell 均通过。 |
 
 需要构建提供 `conversation.input.model`（0.3.x）或 `conversation.input.model.label`（0.4.x）与 `plugins.bundle.config` 槽位。插件只声明单个 `remote.session` 注入键，让 `0.3.x` 与 `0.4` 的 Cordis 都能正常激活。
 
