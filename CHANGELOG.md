@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `dsh-peakrate` now supports only DeepSeek Harness `0.4.x`: rate badges are added through the official inline model label, and the built-in model picker is no longer replaced.
+
+### Removed
+
+- DeepSeek Harness `0.3.x` and `0.1.7` support has been removed together with the legacy model-selector fork fallback. Users on those harness versions should stay on `dsh-peakrate@0.4.0`.
+
 ## [0.4.0] - 2026-12-29
 
 ### Changed
@@ -107,6 +117,16 @@ First public release.
 本项目的所有重要变更都记录在此文件。
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)， 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+
+## [Unreleased]
+
+### 变更
+
+- `dsh-peakrate` 现仅支持 DeepSeek Harness `0.4.x`：倍率徽章通过官方内联模型标签追加，不再替换自带模型选择器。
+
+### 移除
+
+- 移除对 DeepSeek Harness `0.3.x` 与 `0.1.7` 的支持，以及旧版模型选择器 fork 回退逻辑。仍停留在这些宿主版本的用户请继续使用 `dsh-peakrate@0.4.0`。
 
 ## [0.4.0] - 2026-12-29
 

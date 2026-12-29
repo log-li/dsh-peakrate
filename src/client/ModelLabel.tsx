@@ -7,7 +7,7 @@
  * 本组件只渲染**非交互内联标签**：官方模型名 + 原有 `model.badge`（如有）+ PeakRate
  * 倍率徽章（含内层 `title` 详情）。选择、搜索、Team、移动端与详情面板全部归官方所有。
  *
- * 与 `ModelSelect.tsx`（0.3.x 回退 fork）共用 `rateFor` 与 `detailText`，判定口径一致。
+ * 与 composer 工具行徽章共用 `rateFor` 与 `detailText`，判定口径一致。
  */
 import * as React from 'react'
 import { formatCountdown } from '../schedule.js'

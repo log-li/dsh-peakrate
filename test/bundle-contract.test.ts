@@ -7,7 +7,9 @@
  *    → **遮蔽自带模型选择器**，且替换实现残缺 → **用户无法切换模型**。
  *
  * 两次都是「纯函数单测全绿、实机才炸」。本文件因此从构建产物出发验证**注册契约**，
- * 特别是**绝不允许注册到会遮蔽自带 UI 的槽位**。
+ * 特别是**绝不允许注册到会遮蔽自带 UI 的槽位**。当前只面向 DSH 0.4.x+：
+ * 模型选择器内通过官方 `conversation.input.model.label` 内联子插槽纯追加，
+ * 不再打包旧版 `ModelSelect` fork。
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -36,12 +38,6 @@ const SHADOWING_SLOTS = [
   'root',
 ]
 
-/** 在模拟浏览器环境下执行 client bundle，返回其导出的模块。 */
-/** 从**构建产物**读取「有意接管」清单（保证断言对象与线上一致）。 */
-function intentionalShadowing(): Record<string, string> {
-  return (loadBundle().INTENTIONALLY_SHADOWED ?? {}) as Record<string, string>
-}
-
 function loadBundle(): Record<string, unknown> {
   const code = readFileSync(clientBundle, 'utf8')
   const fakeReact = {
@@ -52,8 +48,7 @@ function loadBundle(): Record<string, unknown> {
     useSyncExternalStore: (_s: unknown, get: () => unknown) => get(),
   }
   // UI primitive 面：本插件在 apply() 期**真的会用到**的是设置表单工具箱
-  // （构造分阶段表单模型），所以这里必须给出可用替身；图标/Toast 等只在渲染期
-  // 被取用，跳过即可。
+  // （构造分阶段表单模型），所以这里必须给出可用替身。
   const fakePrimitives = {
     SettingsForm: () => null,
     SettingsValueField: () => null,
@@ -126,29 +121,21 @@ function captureReport(): {
   return { regs, namespaces }
 }
 
-/** 可按需定制 sessions 服务与宿主是否声明 label 子插槽的捕获。 */
-function captureWith(
-  sessions: { subagentAddress: (sessionId: string) => unknown },
-  labelSlot = false,
-): { regs: Registration[]; opts: () => Record<string, unknown>; namespaces: string[] } {
+/** 可按需定制 sessions 服务的捕获。 */
+function captureWith(sessions: {
+  subagentAddress: (sessionId: string) => unknown
+}): { regs: Registration[]; opts: () => Record<string, unknown>; namespaces: string[] } {
   const mod = loadBundle() as { apply: (ctx: unknown) => void }
   const out: Registration[] = []
   const namespaces: string[] = []
   let pendingSlot = ''
   const declared = new Set([
     'conversation.input.left',
-    'conversation.input.model',
+    'conversation.input.model.label',
     'plugins.bundle.config',
-    ...(labelSlot ? ['conversation.input.model.label'] : []),
   ])
 
   const slots = {
-    spec: (key: string) =>
-      key === 'conversation.input.model.label' && labelSlot
-        ? { kind: 'single', scope: 'session', inline: true }
-        : key === 'conversation.input.model' || key === 'conversation.input.left'
-          ? { kind: 'single' }
-          : undefined,
     inject: (key: string, cb: () => (() => void) | void) => {
       pendingSlot = key
       if (!declared.has(key)) return () => {}
@@ -173,7 +160,7 @@ function captureWith(
       store: { getSnapshot: () => ({ current: null }), subscribe: () => () => {} },
     }),
   }
-  // client 侧配置表单服务：entryId **就是** host 配置命名空间（0.1.7 起恒等）。
+  // client 侧配置表单服务：entryId **就是** host 配置命名空间。
   const configForms = {
     get: (namespace: string) => {
       namespaces.push(namespace)
@@ -237,6 +224,14 @@ describe('client bundle 格式契约', () => {
     expect(mod.name).toBe('dsh-peakrate-client')
   })
 
+  it('不再导出旧版 fork 回退接口', () => {
+    const mod = loadBundle()
+    expect(mod.ModelSelect).toBeUndefined()
+    expect(mod.supportsModelLabelSlot).toBeUndefined()
+    expect(mod.INTENTIONALLY_SHADOWED).toBeUndefined()
+    expect(readFileSync(clientBundle, 'utf8')).not.toContain('dsh-peakrate-ms-')
+  })
+
   /** ★ 回归：插件级 inject 必须包含 modelDirectories 运行所需的依赖。
    *
    * `modelDirectories.directoryFor()` 内部要解析会话的模型选择投影，依赖
@@ -252,48 +247,29 @@ describe('client bundle 格式契约', () => {
     for (const dep of ['slots', 'sessions', 'modelDirectories', 'remote', 'remote.session']) {
       expect(inject, `inject 缺少 ${dep}`).toContain(dep)
     }
-    // 0.4 alpha cordis 会把注入名和提供方的 `.` 统一归一化成 `:`，
-    // 单个 `remote.session` 在 0.3.x 与 0.4 alpha 都匹配；
-    // 而 0.3.x 要求每个 inject 键都有实现，双列 `remote:session` 会让插件
-    // 静默停在 INACTIVE（4.0.2 / 4.2.1 实测）。
+    // 0.4.x cordis 会把注入名和提供方的 `.` 统一归一化成 `:`，
+    // 单个 `remote.session` 即可匹配；不要双列 `remote:session`。
     expect(inject).not.toContain('remote:session')
   })
 })
 
-describe('★ 回归：绝不【意外】注册到会遮蔽自带 UI 的槽位', () => {
-  it('除「有意接管」清单外，不得注册任何 shadowing 槽位', () => {
+describe('★ 回归：绝不注册到会遮蔽自带 UI 的槽位', () => {
+  it('不得注册任何 shadowing 槽位（包括 conversation.input.model）', () => {
     const regs = captureRegistration()
     expect(regs.length).toBeGreaterThan(0)
-    const allowed = Object.keys(intentionalShadowing())
     for (const r of regs) {
-      if (allowed.includes(r.slot)) continue
       expect(SHADOWING_SLOTS, `禁止注册到遮蔽槽位：${r.slot}`).not.toContain(r.slot)
     }
   })
 
-  it('「有意接管」的槽位必须写明理由（防止无理由遮蔽）', () => {
-    for (const [slot, reason] of Object.entries(intentionalShadowing())) {
-      expect(reason.length, `${slot} 必须写明接管理由`).toBeGreaterThan(20)
-    }
-  })
-
-  it('注册三处：工具行徽章、模型选择器（有意接管）、bundle 配置页', () => {
+  it('注册三处：工具行徽章、模型选择器内联标签、bundle 配置页', () => {
     const regs = captureRegistration()
     expect(regs.map((r) => r.slot).sort()).toEqual([
       'conversation.input.left',
-      'conversation.input.model',
+      'conversation.input.model.label',
       'plugins.bundle.config',
     ])
-  })
-
-  /** ★ 回归（2026-09-26，0.1.7-rc.2 适配）：
-   * `settings.plugin.item` 在 0.1.7 已被**删除** —— 往它注册既不报错也不渲染
-   * （`slots.inject` 只是等一个永远不会声明的槽位），卡片会静默消失。
-   * 本插件的配置页因此迁到 `plugins.bundle.config`，这里把它钉死。
-   */
-  it('不得再注册到 0.1.7 已删除的 settings.plugin.item', () => {
-    const regs = captureRegistration()
-    expect(regs.map((r) => r.slot)).not.toContain('settings.plugin.item')
+    expect(regs.map((r) => r.slot)).not.toContain('conversation.input.model')
   })
 
   it('配置页注册到 plugins.bundle.config，key = npm 包名 dsh-peakrate', () => {
@@ -330,15 +306,15 @@ describe('★ 回归：绝不【意外】注册到会遮蔽自带 UI 的槽位',
     expect(opts.id).toBe('peakrate')
   })
 
-  /** ★ 回归（AGENTS.md 一直声称有这条守卫，实际此前并不存在）：
-   * single 槽位同一优先级只允许一个注册，官方占 0；不给更低 priority 会**直接抛错**，
-   * 而给成 0 或更高则会静默换成官方实现（菜单内倍率全没了）。
-   */
-  it('接管 single 槽位必须给 priority: -1（官方占 0，最低者渲染）', () => {
+  it('conversation.input.model.label 用 name + priority: 1（纯追加，让出更高优先级）', () => {
     const regs = captureRegistration()
-    const seat = regs.find((r) => r.slot === 'conversation.input.model')
-    expect(seat, '缺少模型选择器接管').toBeDefined()
-    expect(seat?.options.priority).toBe(-1)
+    const label = regs.find((r) => r.slot === 'conversation.input.model.label')
+    expect(label, '缺少模型标签内联子插槽注册').toBeDefined()
+    expect(label?.options.name).toBe('conversation.input.model.label')
+    expect(label?.options.priority).toBe(1)
+    expect((label?.component as { name?: string })?.name).toBe('ModelLabel')
+    const face = (label?.options.inject as () => Record<string, unknown>)()
+    expect(face.resolveText).toBeTypeOf('function')
   })
 
   it('三处注册各自挂上正确的组件（防止「注册对了但组件挂错」）', () => {
@@ -349,19 +325,19 @@ describe('★ 回归：绝不【意外】注册到会遮蔽自带 UI 的槽位',
       return component?.name ?? ''
     }
     expect(byName('conversation.input.left')).toBe('PeakrateChip')
-    expect(byName('conversation.input.model')).toBe('ModelSelect') // 0.3.x 回退路径
+    expect(byName('conversation.input.model.label')).toBe('ModelLabel')
     expect(byName('plugins.bundle.config')).toBe('PeakrateSettings')
   })
 
-  it('接管 conversation.input.model 时必须同时保留工具行徽章（两者互补）', () => {
+  it('内联标签与工具行徽章同时注册（两者互补）', () => {
     const regs = captureRegistration()
-    expect(regs.some((r) => r.slot === 'conversation.input.model')).toBe(true)
+    expect(regs.some((r) => r.slot === 'conversation.input.model.label')).toBe(true)
     // 原显示不被替换：追加式徽章必须仍在
     expect(regs.some((r) => r.slot === 'conversation.input.left')).toBe(true)
   })
 })
 
-describe('★ 回归：primitives 取用的名字必须真实存在（0.1.5→0.1.7 图标改名事故）', () => {
+describe('★ 回归：primitives 取用的名字必须真实存在', () => {
   /** 环境声明的文件名（与 src/client/primitives.d.ts 一致）。 */
   const primitivesShim = fileURLToPath(new URL('../src/client/primitives.d.ts', import.meta.url))
 
@@ -370,7 +346,7 @@ describe('★ 回归：primitives 取用的名字必须真实存在（0.1.5→0.
     const accessed = [...code.matchAll(/import_dsh_client_ui_primitives\d*\.([A-Za-z0-9_]+)/g)].map(
       (m) => m[1] as string,
     )
-    expect(accessed.length, '产物里没找到 primitives 的取用点（探针失效）').toBeGreaterThan(5)
+    expect(accessed.length, '产物里没找到 primitives 的取用点（探针失效）').toBeGreaterThan(2)
     const declared = new Set(
       [...readFileSync(primitivesShim, 'utf8').matchAll(/export (?:const|function|class) ([A-Za-z0-9_]+)/g)].map(
         (m) => m[1] as string,
@@ -378,21 +354,6 @@ describe('★ 回归：primitives 取用的名字必须真实存在（0.1.5→0.
     )
     const missing = [...new Set(accessed)].filter((name) => !declared.has(name))
     expect(missing, `产物取了声明里没有的名字（tsc 抓不到，运行时是 undefined）: ${missing}`).toEqual([])
-  })
-
-  it('不得再取 0.1.7 已删除的旧图标名 Icon*Outline16 / Icon*Outline14', () => {
-    const code = readFileSync(clientBundle, 'utf8')
-    const accessed = [
-      ...new Set(
-        [...code.matchAll(/import_dsh_client_ui_primitives\d*\.([A-Za-z0-9_]+)/g)].map(
-          (m) => m[1] as string,
-        ),
-      ),
-    ]
-    // 旧名在 0.1.7 的导出面上不存在 → 取到 undefined → render 期抛
-    // 「Element type is invalid」，整块模型选择器崩掉（用户换不了模型）。
-    const legacy = accessed.filter((name) => /Outline(16|14)$/.test(name))
-    expect(legacy, `这些图标名在 0.1.7 已不存在: ${legacy}`).toEqual([])
   })
 })
 
@@ -489,36 +450,9 @@ function inspectTree(node: unknown): { text: string[]; titles: string[]; tones: 
 }
 
 describe('★ 0.4.x：conversation.input.model.label 内联子插槽（不遮蔽官方选择器）', () => {
-  it('导出 LABEL_SLOT 与 supportsModelLabelSlot，按 slots.spec 确定性判定宿主', () => {
-    const mod = loadBundle() as {
-      LABEL_SLOT: string
-      supportsModelLabelSlot: (slots: { spec?: (key: string) => { kind?: string } | undefined }) => boolean
-    }
+  it('导出 LABEL_SLOT 为官方内联子插槽', () => {
+    const mod = loadBundle() as { LABEL_SLOT: string }
     expect(mod.LABEL_SLOT).toBe('conversation.input.model.label')
-    expect(mod.supportsModelLabelSlot({ spec: () => ({ kind: 'single' }) })).toBe(true)
-    expect(mod.supportsModelLabelSlot({ spec: () => undefined })).toBe(false)
-    expect(mod.supportsModelLabelSlot({})).toBe(false)
-  })
-
-  it('0.4.x 只追加 label 子插槽，绝不注册 conversation.input.model（零遮蔽）', () => {
-    const regs = captureWith({ subagentAddress: () => undefined }, true).regs
-    expect(regs.map((r) => r.slot).sort()).toEqual([
-      'conversation.input.left',
-      'conversation.input.model.label',
-      'plugins.bundle.config',
-    ])
-    const label = regs.find((r) => r.slot === 'conversation.input.model.label')
-    expect(label?.options.name).toBe('conversation.input.model.label')
-    // priority: 1 让出更高优先级，避免与第三方 label 贡献发生 single 冲突
-    expect(label?.options.priority).toBe(1)
-    expect((label?.component as { name?: string })?.name).toBe('ModelLabel')
-    expect((label?.options.inject as () => Record<string, unknown>)().resolveText).toBeTypeOf('function')
-  })
-
-  it('0.3.x 宿主自动回退 fork（priority: -1），不注册 label 子插槽', () => {
-    const regs = captureWith({ subagentAddress: () => undefined }, false).regs
-    expect(regs.map((r) => r.slot)).not.toContain('conversation.input.model.label')
-    expect(regs.find((r) => r.slot === 'conversation.input.model')?.options.priority).toBe(-1)
   })
 
   it('ModelLabel 对 trigger / menu / option 三种 placement 均渲染官方名、原 badge 与倍率徽章', () => {
@@ -527,7 +461,7 @@ describe('★ 0.4.x：conversation.input.model.label 内联子插槽（不遮蔽
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-09-14T13:00:00Z'))
     try {
-      const regs = captureWith({ subagentAddress: () => undefined }, true).regs
+      const regs = captureRegistration()
       const label = regs.find((r) => r.slot === 'conversation.input.model.label')!
       const face = (label.options.inject as () => Record<string, unknown>)()
       const ModelLabel = label.component as (props: Record<string, unknown>) => unknown
@@ -560,7 +494,7 @@ describe('★ 0.4.x：conversation.input.model.label 内联子插槽（不遮蔽
   })
 
   it('未命中 profile 的官方模型只显示官方名与 badge，不追加倍率徽章', () => {
-    const regs = captureWith({ subagentAddress: () => undefined }, true).regs
+    const regs = captureRegistration()
     const label = regs.find((r) => r.slot === 'conversation.input.model.label')!
     const face = (label.options.inject as () => Record<string, unknown>)()
     const ModelLabel = label.component as (props: Record<string, unknown>) => unknown

@@ -24,7 +24,7 @@ dsh plugin --profile web add dsh-peakrate
 
 **装完请重启 `dsh web`。** 然后在侧栏 **Plugins（插件）→ `dsh-peakrate`** 查看覆盖情况、编辑刷新间隔。
 
-> 0.4.x（以及声明了该子插槽的 0.3.x 构建）保留官方选择器，通过 `conversation.input.model.label` 内联子插槽追加倍率徽章；更旧构建自动回退到自带的选择器 fork。见[兼容性](#兼容性)。
+> `dsh-peakrate` 0.5.0+ 面向 DeepSeek Harness `0.4.x`：保留官方选择器，通过 `conversation.input.model.label` 内联子插槽追加倍率徽章；仍停留在 `0.3.x` 或 `0.1.7` 的用户请安装 `dsh-peakrate@0.4.0`。见[兼容性](#兼容性)。
 
 ## 你会看到什么
 
@@ -95,13 +95,11 @@ dsh plugin --profile web add dsh-peakrate
 
 | DeepSeek Harness | 状态 |
 |---|---|
-| `0.1.7-rc.2` / 较旧的 `0.3.x` | 支持，自动回退到 `0.1.7-rc.2` 完整选择器 fork；新 profile 安装已端到端验证。 |
-| `0.3.0-rc.2`+ | 支持，使用官方选择器 + `conversation.input.model.label` 内联贡献；构建与单测、隔离无头 web shell 均通过。 |
-| `0.4.0-rc.1`–`0.4.0`（`cordis@4.3.0`、`schemastery@3.21.0`） | 同上内联贡献；双模式 peer 范围、构建与单测、宿主加载探针及隔离无头 web shell 均通过。 |
+| `0.4.x`（`0.4.0-alpha.1` 及之后，含 `0.4.0-rc.2` / `0.4.0`；`cordis@4.3.0`、`schemastery@3.21.0`） | 支持 —— 官方选择器 + `conversation.input.model.label` 内联倍率徽章 + `plugins.bundle.config` 配置页。 |
 
-需要构建提供 `conversation.input.model`（0.3.x）或 `conversation.input.model.label`（0.4.x）与 `plugins.bundle.config` 槽位。插件只声明单个 `remote.session` 注入键，让 `0.3.x` 与 `0.4` 的 Cordis 都能正常激活。
+`dsh-peakrate` 0.5.0+ 仅支持 `@deepseek-ai/dsh@0.4.x`，需要宿主提供 `conversation.input.model.label` 子插槽与 `plugins.bundle.config`。旧版模型选择器 fork 已移除；原生搜索、Team、移动端与详情面板全部保留。
 
-0.4.x 下原生搜索、Team、移动端与详情面板全部保留；旧 fork 仅作为 0.3.x 自动回退保留，弃用 0.3.x 后即可删除（[issue #2](https://github.com/log-li/dsh-peakrate/issues/2)）。
+仍停留在 `0.3.x` 或 `0.1.7`？请安装 `dsh-peakrate@0.4.0` —— 最后一个带旧宿主回退的版本。
 
 [`.github/workflows/dsh-alpha-canary.yml`](./.github/workflows/dsh-alpha-canary.yml) 每 6 小时按 tag 隔离探测 `alpha` 与 `next` 两个 dist-tag：变红时新建 tracking issue，恢复变绿时发评论并自动关闭，再次变红则新建 issue。推 `v*` tag 即发版，预发布版本走 npm 的 `next` tag。提交遵循 [Conventional Commits](https://www.conventionalcommits.org/)；欢迎在 [github.com/log-li/dsh-peakrate](https://github.com/log-li/dsh-peakrate) 提 issue 与 PR。
 

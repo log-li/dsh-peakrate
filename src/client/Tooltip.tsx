@@ -10,7 +10,7 @@
  *
  * 自绘之后：视觉与官方菜单同构、延迟可控、跟随明暗主题，并且**可以被截图**。
  *
- * 定位与 `ModelSelect` 的菜单同一套做法（portal 到 body、先测量再夹进视口），
+ * 定位沿用官方菜单同一套做法（portal 到 body、先测量再夹进视口），
  * 区别只是方向偏好：徽章在屏幕底部，所以默认**向上**展开。
  */
 import * as React from 'react'
@@ -89,7 +89,7 @@ export function HoverCard(props: HoverCardProps): React.ReactElement | null {
         ref,
         role: 'tooltip',
         'aria-label': label,
-        className: 'dsh-peakrate-ms-menu dsh-peakrate-hover',
+        className: 'dsh-peakrate-hover',
         style: pos,
       },
       children,

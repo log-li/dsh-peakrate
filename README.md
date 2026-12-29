@@ -24,7 +24,7 @@ Install from a local checkout with `dsh plugin --profile web add ./path/to/dsh-p
 
 **Restart `dsh web` after installing.** Then open **Plugins → `dsh-peakrate`** in the sidebar to see coverage and edit the refresh interval.
 
-> On 0.4.x (and 0.3.x builds that declare it), the plugin keeps the official picker and adds rate badges through the inline `conversation.input.model.label` sub-slot; older builds fall back to its own full selector fork. See [Compatibility](#compatibility).
+> `dsh-peakrate` 0.5.0+ targets DeepSeek Harness `0.4.x`: it keeps the official picker and adds rate badges through the inline `conversation.input.model.label` sub-slot. If you are still on `0.3.x` or `0.1.7`, install `dsh-peakrate@0.4.0`. See [Compatibility](#compatibility).
 
 ## What you see
 
@@ -95,13 +95,11 @@ The catalog is [offpeakclock.com/pricing.json](https://offpeakclock.com/pricing.
 
 | DeepSeek Harness | Status |
 |---|---|
-| `0.1.7-rc.2` / older `0.3.x` | Supported via the full `0.1.7-rc.2` selector fork (automatic fallback); fresh-profile install verified end-to-end. |
-| `0.3.0-rc.2`+ | Supported via the official picker + our `conversation.input.model.label` inline contribution; build/tests and an isolated headless web shell pass. |
-| `0.4.0-rc.1`–`0.4.0` (`cordis@4.3.0`, `schemastery@3.21.0`) | Same inline contribution; dual-mode peer ranges, build/tests, host probe and an isolated headless web shell all pass. |
+| `0.4.x` (`0.4.0-alpha.1` and later, including `0.4.0-rc.2` / `0.4.0`; `cordis@4.3.0`, `schemastery@3.21.0`) | Supported — the official picker plus our `conversation.input.model.label` inline rate badge and the `plugins.bundle.config` settings page. |
 
-Requires a build providing `conversation.input.model` (0.3.x) or `conversation.input.model.label` (0.4.x) and `plugins.bundle.config`. The plugin keeps a single `remote.session` inject key so `0.3.x` and `0.4` Cordis both activate cleanly.
+`dsh-peakrate` 0.5.0+ supports only `@deepseek-ai/dsh@0.4.x` and requires the `conversation.input.model.label` sub-slot and `plugins.bundle.config`. The legacy model-selector fork has been removed; native search, Team, mobile and detail-pane features stay intact.
 
-On 0.4.x the native search, Team, mobile and detail-pane features stay intact; the older fork remains only as an automatic 0.3.x fallback and can be removed when 0.3.x support ends ([issue #2](https://github.com/log-li/dsh-peakrate/issues/2)).
+Still on `0.3.x` or `0.1.7`? Install `dsh-peakrate@0.4.0`, the last release that carried the older-host fallback.
 
 [`.github/workflows/dsh-alpha-canary.yml`](./.github/workflows/dsh-alpha-canary.yml) probes the `alpha` and `next` dist-tags every 6 hours in tag-isolated jobs: a red tag opens a tracking issue, recovery to green posts a comment and auto-closes it, and a later regression opens a new issue. Releases are cut by pushing a `v*` tag; prereleases go to npm's `next` tag. Commits follow [Conventional Commits](https://www.conventionalcommits.org/); issues and PRs are welcome at [github.com/log-li/dsh-peakrate](https://github.com/log-li/dsh-peakrate).
 

@@ -1,5 +1,5 @@
 /**
- * 倍率计算的共享层：工具行徽章与 fork 的模型选择器共用同一套判定，
+ * 倍率计算的共享层：工具行徽章与模型选择器内联标签共用同一套判定，
  * 避免两处各算各的产生不一致。
  */
 import { currentPeriod, type Period } from '../schedule.js'

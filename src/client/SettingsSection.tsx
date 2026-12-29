@@ -1,14 +1,14 @@
 /**
  * 本插件的**配置页**：覆盖情况面板 + 可界面编辑的配置项。
  *
- * ## 载体（2026-09-26，对齐 DSH 0.1.7-rc.2）
+ * ## 载体（对齐 DSH 0.4.x）
  *
  * 注册到 **`plugins.bundle.config`**，key 用 **npm 包名 `dsh-peakrate`**
- * （不是 host 配置命名空间 `peakrate`）：0.1.7 的 Plugin Manager 把
+ * （不是 host 配置命名空间 `peakrate`）：Plugin Manager 把
  * 「一个 bundle 自己的配置」派发到该 keyed 槽位，渲染在**该 bundle 详情页的
  * 描述与行列表之间**。
  *
- * ⚠️ 0.1.5 时代的 `settings.plugin.item` 在 0.1.7 已被删除：往它注册既不会抛错
+ * ⚠️ 旧版 `settings.plugin.item` 槽位已被上游删除：往它注册既不会抛错
  * 也不会渲染（`slots.inject` 的等待语义 = 永远等不到），卡片会**静默消失**。
  *
  * ## 内容
