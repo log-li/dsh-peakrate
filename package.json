@@ -66,8 +66,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "audit": "node scripts/audit-coverage.mjs",
+    "check:privacy": "node scripts/privacy-check.mjs",
     "prepublishOnly": "npm run build",
-    "verify": "npm run typecheck && npm test"
+    "verify": "npm run typecheck && npm test && npm run check:privacy"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4 <5 || >=4.2.2-alpha.1 <5",

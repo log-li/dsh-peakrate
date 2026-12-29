@@ -495,6 +495,10 @@ dsh-peakrate/
 6. **通读完整渲染输出**（不只检查字段）：无重复行、无残留占位、无 `dsh-peakrate-ms-*` 旧 fork 节点
 7. **控制台 `pageerror` 与 `console error` 均为 0**
 
+**仓库级门禁（2026-12-30 新增）**：
+- Release notes 抽取脚本内置过程词硬拦截（内部验证/发版自证词，命中 exit 1）；`release.yml` 在 publish 前以 `--check` 运行，红绿用例见 `test/release-notes.test.ts`。
+- 隐私门禁 `npm run check:privacy` 扫描当前工作树 + `origin/main..HEAD` 每个待推 commit 的 diff 新增行与 commit message；红绿用例见 `test/privacy-check.test.ts`，并接入 CI 与 release workflow。
+
 **未验证（如实标注）**：配置保存的**落盘链**（隔离 profile 写入受限）、官方 Desktop App、
 Linux/Windows、中文界面下的实机文案。
 
@@ -580,6 +584,12 @@ Linux/Windows、中文界面下的实机文案。
 5. **验证**：装进 web profile 实机验收（§10），并按项目规则做独立模型家族 review
 
 ## 13. 变更历史
+
+### 2026-12-30 — 仓库级硬门禁：Release notes 过程词拦截 + 待推历史隐私扫描
+
+- **门禁 2**：`scripts/release-notes.mjs` 新增过程词黑名单校验与 `--check` 模式（命中即 exit 1）；`release.yml` 在 publish 前校验；`test/release-notes.test.ts` 覆盖违规词红测与真实 `v0.4.0` / `Unreleased` 绿测。
+- **门禁 3**：新增 `scripts/privacy-check.mjs` 与 `npm run check:privacy`，扫描当前工作树及 `origin/main..HEAD` 每个 commit 的提交信息与 diff 新增行；`test/privacy-check.test.ts` 在隔离假 git 仓验证「祖先带敏感词、最新提交删掉仍失败」；接入 CI 与 release workflow。
+- **顺手修正**：`src/client/ModelLabel.tsx` 头部注释改为官方模型选择器组件全名，避免与已删除的旧 fork 混淆。
 
 ### 2026-12-30 — 移除 0.3.x / 0.1.7 兼容与 ModelSelect fork，peer 收窄至 0.4.x+（条目 91）
 

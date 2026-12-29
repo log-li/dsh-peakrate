@@ -250,6 +250,8 @@ CHANGELOG 有**两个消费方**，都很容易被我忽略：
 
 - **Spec 先行**：行为/配置变化 → 先更新 spec（`.plans/spec/dsh-peakrate-spec.md `）
 - **README 同步**：配置项/命令/默认值变化 → 一并更新 README
+- **Release notes 过程词硬拦截**：`scripts/release-notes.mjs` 抽取后校验内部验证/发版自证词（命中即 exit 1）；`release.yml` 在 publish 前用 `--check` 跑同一校验；红绿用例在 `test/release-notes.test.ts`。
+- **隐私门禁**：`npm run check:privacy` 扫描当前工作树 + `origin/main..HEAD` 每个待推 commit 的 diff 新增行与 commit message（本机绝对路径、本机用户名、密钥/token、内部模型/路由名、内部 bot/工具名）；已接入 `npm test` 与 CI / release workflow。
 - **独立模型家族 review 在验证之前**：顺序固定为 **写代码 → 独立 review → 按 review 修正 → 验证 → commit → push**。 review 未过（有【严重】问题）不得进入验证；验证通过后再改代码须重新验证。
 - **push 前敏感信息检查**：不落本机绝对路径、用户名、本地 provider 路由组合
 

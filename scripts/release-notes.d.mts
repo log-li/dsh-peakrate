@@ -7,3 +7,9 @@
 
 /** 从 CHANGELOG 文本中抽出某版本的**中英双语** notes；无匹配返回空字符串。 */
 export function extractReleaseNotes(text: string, version: string): string
+
+/** 返回 notes 中命中的内部验证/发版自证词标签；空数组表示通过。 */
+export function findForbiddenReleaseNotes(notes: string): string[]
+
+/** notes 命中过程词时抛错，否则返回。 */
+export function assertReleaseNotesClean(notes: string): void
