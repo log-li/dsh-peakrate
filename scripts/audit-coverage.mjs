@@ -70,6 +70,20 @@ try {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 })
   await page.waitForTimeout(10_000)
 
+  // 新 profile 首次进入会有「Get started / 新手引导」模态框挡住导航。
+  for (const label of ['Configure later', 'Continue', '继续']) {
+    const btn = page.getByRole('button', { name: label, exact: true })
+    if (await btn.count() > 0) {
+      await btn.first().click().catch(() => {})
+      break
+    }
+  }
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(400)
+  const mask = page.locator('[aria-hidden="true"][class*="mask"]')
+  if (await mask.count() > 0) await mask.first().click({ force: true }).catch(() => {})
+  await page.waitForTimeout(400)
+
   // 导航到本插件的配置面板。
   //
   // **0.3.0 起路径变了**：面板从「设置 → 模型峰谷倍率」搬到了
@@ -79,40 +93,71 @@ try {
   // 两个坑：
   //  1. 侧栏里也有同名的工作区条目（`dsh-peakrate` 仓库本身是个工作区），
   //     用 `page.click('text=插件')` / `text=dsh-peakrate` 会命中错元素 → 都在面板内按精确文本找。
-  //  2. 插件卡片的 class 是 CSS module 哈希（如 `ZVcBiW_cardTitle`），**不能写死哈希**，
-  //     只按语义片段 `cardTitle` 匹配。
-  const clickSidebarItem = async (label) => {
-    const ok = await page.evaluate((want) => {
+  //  2. 插件卡片的 class 是 CSS module 哈希（0.1.7 为 `ZVcBiW_cardTitle`，0.4 为
+  //     `xh_dMW_entry`），**不能写死哈希**，按语义片段 + 精确文本匹配。
+  //  3. 设置表在 0.3/0.4 改为「Provider / Covered / Not covered」逐 provider 汇总行，
+  //     与 0.1.7 的「provider × model」逐行表不同，两种列结构都要能读。
+  const clickSidebarItem = async (labels, prefix = false) => {
+    const ok = await page.evaluate(({ wants, allowPrefix }) => {
       const nodes = [...document.querySelectorAll('button,[role=button],a,[role=tab]')]
-      const el = nodes.find((e) => (e.innerText || '').trim() === want)
+      const el = nodes.find((e) => {
+        const text = (e.innerText || '').trim()
+        return wants.includes(text) || (allowPrefix && wants.some((w) => text.startsWith(w)))
+      })
       if (el === undefined) return false
       el.click()
       return true
-    }, label)
-    if (!ok) throw new Error(`侧栏里找不到「${label}」`)
+    }, { wants: labels, allowPrefix: prefix })
+    if (!ok) throw new Error(`侧栏里找不到「${labels.join(' / ')}」`)
     await page.waitForTimeout(2_500)
   }
-  await clickSidebarItem('插件')
-  await page.click('button[class*="cardTitle"]:has-text("dsh-peakrate")', { timeout: 20_000 })
+  // 0.3/0.4 的覆盖表依赖当前会话的模型目录：没有会话时设置页只显示
+  // 「暂无会话」，因此先从侧栏开一个新会话，再进插件详情页。
+  await clickSidebarItem(['新会话', 'New Session'], true)
+  await clickSidebarItem(['插件', 'Plugins'])
+  const legacyCard = page.locator('button[class*="cardTitle"]:has-text("dsh-peakrate")')
+  if (await legacyCard.count() === 0) {
+    const ok = await page.evaluate(() => {
+      const nodes = [...document.querySelectorAll('button,[role=button],a,[role=tab]')]
+      const el = nodes.find((e) => (e.innerText || '').trim() === 'dsh-peakrate')
+      if (el === undefined) return false
+      el.click()
+      return true
+    })
+    if (!ok) throw new Error('插件列表里找不到 dsh-peakrate 条目')
+  } else {
+    await legacyCard.first().click()
+  }
   await page.waitForTimeout(3_000)
 
   const out = await page.evaluate(() => {
-    const tbody = document.querySelector('.dsh-peakrate-settings-table tbody')
-    if (tbody === null) return { error: '未找到覆盖表（设置页未渲染？）' }
+    const table = document.querySelector('.dsh-peakrate-settings-table')
+    if (table === null) return { error: '未找到覆盖表（设置页未渲染？）' }
+    const headers = [...(table.querySelectorAll('thead th') ?? [])]
+      .map((th) => th.innerText.replace(/\s+/g, ' ').trim())
+    const summaryRows = headers.some((h) => /Covered|覆盖/.test(h)) &&
+      headers.some((h) => /Not covered|未收录/.test(h))
     const groups = []
     let cur = null
-    for (const tr of tbody.querySelectorAll('tr')) {
+    for (const tr of table.querySelectorAll('tbody tr')) {
       const tds = [...tr.querySelectorAll('td')].map((td) =>
         td.innerText.replace(/\s+/g, ' ').trim(),
       )
+      if (summaryRows) {
+        const [prov, count] = tds
+        const m = /^(\d+)\s*\/\s*(\d+)/.exec(count ?? '')
+        if (prov && m !== null) groups.push({ name: prov, matched: Number(m[1]), total: Number(m[2]) })
+        continue
+      }
       const [prov, model, rate] = tds
-      // provider 名只出现在每组首行，需按序跟踪
+      // 0.1.7 表：provider 名只出现在每组首行，需按序跟踪
       if (prov !== undefined && prov !== '') {
-        cur = { name: prov, rows: [] }
+        cur = { name: prov, matched: 0, total: 0 }
         groups.push(cur)
       }
       if (cur !== null && model !== undefined && model !== '' && !/未提供模型/.test(model)) {
-        cur.rows.push({ model, covered: !/未收录/.test(rate ?? '') })
+        cur.total += 1
+        if (!/未收录/.test(rate ?? '')) cur.matched += 1
       }
     }
     const alert = document.querySelector('.dsh-peakrate-settings-alert')
@@ -127,8 +172,7 @@ try {
   console.log('=== 覆盖穷举（设置页实时数据）===')
   let unconfirmed = 0
   for (const g of out.groups) {
-    const total = g.rows.length
-    const covered = g.rows.filter((r) => r.covered).length
+    const { matched: covered, total } = g
     const flag =
       covered === 0 ? '⚠ 整组零命中' : covered < total ? '部分未命中(正常)' : '全部命中'
     if (covered === 0) unconfirmed++
