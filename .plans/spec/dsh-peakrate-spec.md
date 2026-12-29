@@ -686,7 +686,7 @@ Linux/Windows、中文界面下的实机文案。
 
 ### 2026-12-25 — 0.4.0-alpha.1 兼容分支草稿（双兼容 0.3.x，未发布）
 
-- 扩展三个 peer 依赖范围并通过双模式 semver 矩阵实测；确认 `remote.session` 单键为正确双兼容写法、双列会破坏 0.3.x；同步 README / AGENTS.md / 契约测试；`ModelSelect` 0.4 差异留待拍板。
+- 扩展三个 peer 依赖范围并通过双模式 semver 矩阵实测；确认 `remote.session` 单键为正确双兼容写法、双列会破坏 0.3.x；同步 README / AGENTS.md / 契约测试；`ModelSelect` 0.4 差异最终采用 `conversation.input.model.label` 内联子插槽方案（见 §5.0.2 决议，PR #3）。
 
 ### 2026-09-30 — 补 `deepseek-account` 映射 + hover 卡背景 + 记录节假日缺口
 

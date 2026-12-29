@@ -111,24 +111,59 @@ try {
     if (!ok) throw new Error(`侧栏里找不到「${labels.join(' / ')}」`)
     await page.waitForTimeout(2_500)
   }
-  // 0.3/0.4 的覆盖表依赖当前会话的模型目录：没有会话时设置页只显示
-  // 「暂无会话」，因此先从侧栏开一个新会话，再进插件详情页。
-  await clickSidebarItem(['新会话', 'New Session'], true)
-  await clickSidebarItem(['插件', 'Plugins'])
-  const legacyCard = page.locator('button[class*="cardTitle"]:has-text("dsh-peakrate")')
-  if (await legacyCard.count() === 0) {
-    const ok = await page.evaluate(() => {
-      const nodes = [...document.querySelectorAll('button,[role=button],a,[role=tab]')]
-      const el = nodes.find((e) => (e.innerText || '').trim() === 'dsh-peakrate')
-      if (el === undefined) return false
-      el.click()
-      return true
-    })
-    if (!ok) throw new Error('插件列表里找不到 dsh-peakrate 条目')
-  } else {
-    await legacyCard.first().click()
+  // 0.3/0.4 的覆盖表依赖当前会话的模型目录；不同宿主建立活跃会话的入口不同，
+  // 因此先尝试首页模型触发器，若设置页仍无覆盖表则回首页切已有会话再重试一次。
+  // 若两次都读不到表，下方解析失败检查会响亮退出，不会误报绿。
+  const clickTrigger = async () => {
+    const trigger = page.locator('.dsh-peakrate-label-name, .dsh-peakrate-ms-triggerLabel').first()
+    if (!(await trigger.isVisible().catch(() => false))) return false
+    await trigger.click({ timeout: 5_000 }).catch(() => {})
+    await page.waitForTimeout(600)
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(600)
+    return true
   }
-  await page.waitForTimeout(3_000)
+  const clickSessionRow = async () => {
+    const rows = page.locator('[role="treeitem"]')
+    for (let i = 0; i < await rows.count(); i++) {
+      const row = rows.nth(i)
+      if (!/sessionRow/i.test((await row.getAttribute('class')) ?? '')) continue
+      const title = (await row.innerText())
+        .split('\n')
+        .map((s) => s.trim())
+        .find((s) => s !== '' && !/^(New Session|新会话|Unread|未读|\d+m?in|\d+h)/.test(s))
+      if (!title) continue
+      await row.getByText(title, { exact: false }).first().click({ timeout: 5_000 }).catch(() => {})
+      await page.waitForTimeout(1_200)
+      if (await page.evaluate(() => !document.body.innerText.includes('Into the Unknown'))) return true
+    }
+    return false
+  }
+  const openSettings = async () => {
+    await clickSidebarItem(['插件', 'Plugins'])
+    const legacyCard = page.locator('button[class*="cardTitle"]:has-text("dsh-peakrate")')
+    if (await legacyCard.count() === 0) {
+      const ok = await page.evaluate(() => {
+        const nodes = [...document.querySelectorAll('button,[role=button],a,[role=tab]')]
+        const el = nodes.find((e) => (e.innerText || '').trim() === 'dsh-peakrate')
+        if (el === undefined) return false
+        el.click()
+        return true
+      })
+      if (!ok) throw new Error('插件列表里找不到 dsh-peakrate 条目')
+    } else {
+      await legacyCard.first().click()
+    }
+    await page.waitForTimeout(3_000)
+    return await page.locator('.dsh-peakrate-settings-table').count() > 0
+  }
+  await clickTrigger()
+  if (!(await openSettings())) {
+    await clickSidebarItem(['新会话', 'New Session'], true)
+    await clickSessionRow()
+    await clickTrigger()
+    await openSettings()
+  }
 
   const out = await page.evaluate(() => {
     const table = document.querySelector('.dsh-peakrate-settings-table')
@@ -138,6 +173,7 @@ try {
     const summaryRows = headers.some((h) => /Covered|覆盖/.test(h)) &&
       headers.some((h) => /Not covered|未收录/.test(h))
     const groups = []
+    const parseErrors = []
     let cur = null
     for (const tr of table.querySelectorAll('tbody tr')) {
       const tds = [...tr.querySelectorAll('td')].map((td) =>
@@ -146,7 +182,15 @@ try {
       if (summaryRows) {
         const [prov, count] = tds
         const m = /^(\d+)\s*\/\s*(\d+)/.exec(count ?? '')
-        if (prov && m !== null) groups.push({ name: prov, matched: Number(m[1]), total: Number(m[2]) })
+        if (!prov || m === null || Number(m[1]) > Number(m[2])) {
+          parseErrors.push(`无法解析汇总行：${tds.join(' | ')}`)
+          continue
+        }
+        groups.push({ name: prov, matched: Number(m[1]), total: Number(m[2]) })
+        continue
+      }
+      if (tds.length < 3) {
+        parseErrors.push(`逐模型行列数不足：${tds.join(' | ')}`)
         continue
       }
       const [prov, model, rate] = tds
@@ -160,12 +204,15 @@ try {
         if (!/未收录/.test(rate ?? '')) cur.matched += 1
       }
     }
+    if (groups.length === 0) parseErrors.push('覆盖表里没有任何可解析的 provider 行')
     const alert = document.querySelector('.dsh-peakrate-settings-alert')
-    return { groups, alert: alert === null ? null : alert.innerText.replace(/\n/g, ' | ') }
+    return { groups, parseErrors, alert: alert === null ? null : alert.innerText.replace(/\n/g, ' | ') }
   })
 
-  if (out.error !== undefined) {
-    console.error('❌', out.error)
+  // 解析失败必须响亮退出，绝不能把「没读出任何行」当成「无待确认项」而报绿。
+  if (out.error !== undefined || (out.parseErrors?.length ?? 0) > 0) {
+    console.error('❌', out.error ?? '覆盖表解析失败')
+    for (const line of out.parseErrors ?? []) console.error('  -', line)
     process.exit(1)
   }
 
