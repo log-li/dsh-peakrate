@@ -377,6 +377,13 @@ period 名 + `allDay` 窗口未消费（已映射的 zai 系当场显示错倍�
 - **`remote.session` 服务键**：0.4 的 cordis（`4.2.2-alpha.3` 与 `4.3.0` 均同）把注入名与提供方键中的 `.` 归一化成 `:`（官方 inject 改为 `remote:session`），而 0.3.x（cordis 4.0.2 / 4.2.1）无归一化且要求**每个** inject 键都有实现。实测双列 `remote.session` + `remote:session` 会让 0.3.x client fiber 静默停在 INACTIVE，故**保留单个 `remote.session`** 实现双兼容，并在 `test/bundle-contract.test.ts` 钉死禁止双列。
 - **ModelSelect 差异（未改代码，待维护者拍板，见 [issue #2](https://github.com/log-li/dsh-peakrate/issues/2)）**：官方 `0.4.0-rc.1` 的 `conversation.input.model` 新增 `label` / `teamIcon` / `options` / `pane` 四个子槽、`resolveText`、`useProjection` / `useMobile` / `useDocumentPortal`、`MenuGroup` 与菜单内模糊搜索（`@deepseek-ai/dsh-util-text-search`）、catalog badge 文案、详情面板与移动端紧凑触发；官方 `modelSelectable()` 也允许 `continuable` 子代理。本插件 fork 仍基于 `0.1.7-rc.2`（与 rc.1 官方 `ModelSelect.tsx` 差异约 1162 行增改），属破坏性重 fork 差异。
 - **rc.1 无头 web shell 实测**：孤立 profile 加载零控制台/pageerror，`conversation.input.left` 徽章、`/peakrate/catalog`（200，20 profiles）与 `plugins.bundle.config` 设置卡片正常；根面板与菜单能打开、Escape 可关；与「禁用插件」对照组一致，隔离 profile 无模型目录时两边均显示「No models available.」。**仍需人工肉眼确认**的是：有真实模型目录时菜单内逐行倍率徽章、rc.1 四个子槽与搜索/Team/移动端视觉、以及实际切换模型。方案 A（以 rc.1 官方为基线完整重 fork，约千行级，功能超集最稳，需双版本分支或运行时适配器）与方案 B（现有 fork 补四子槽声明 + `renderSlot`/`resolveText` 透传，约几十至百行，保留 0.3.x，但仍缺搜索/Team/移动端，非完整超集）待拍板。
+- **后续决议（2026-12-27，PR #3）**：采用**方案 C** —— 通过官方 `conversation.input.model.label` 内联子插槽贡献倍率徽章，零遮蔽；`supportsModelLabelSlot()` 按 `slots.spec()` 确定性判定，无该子插槽的宿主才回退到 `0.1.7-rc.2` fork。
+
+### 5.0.3 DSH 0.4.0-rc.2 兼容收尾验证（2026-12-29）
+
+- **基线**：npm `next` = `@deepseek-ai/dsh@0.4.0-rc.2`（2026-12-29T11:51:58Z），`cordis@~4.3.0` / `schemastery@~3.21.0` 与 rc.1 相同；五个相关 `@deepseek-ai/dsh-client-*` 包相对 rc.1 **只有 `package.json` 版本号变化**，零代码差异。
+- **隔离实测**：canary `next` 门禁全绿（双模式 peer、normal/legacy 安装、typecheck、build、221 项单测）；0.4.0-rc.2 隔离 web shell（独立 profile 与端口）零 console/pageerror，`conversation.input.model.label` 在 trigger / 根面板 / 选项行渲染官方名 + 原 badge + 倍率徽章，未匹配模型不追加徽章，composer 工具行徽章同在；0.1.7-rc.2 隔离 web shell 确认为 fork 回退路径且菜单逐行倍率正常。0.3.0-rc.2 已声明该子插槽，因此同样走官方 label 路径（非 fork）。
+- **两个验证基础设施修复**：`scripts/dsh-canary.mjs` 改为优先按 npm 稳定版解析宿主范围（此前 `cordis@4.3.1-alpha.1` / `schemastery@3.21.1-alpha.1` 发布后，`includePrerelease: true` 会选中它们并让 normal peer install `ERESOLVE`）；`test/bundle-contract.test.ts` 的 ModelLabel 测试用假时钟钉死 Monday 13:00 UTC，避免峰时窗口下断言 `1×` 偶发失败。
 
 ### 5.1 载体（历史）：**可加性槽位，不遮蔽自带 UI**（2026-09-12 首次修订）
 
@@ -664,6 +671,10 @@ Linux/Windows、中文界面下的实机文案。
 5. **验证**：装进 web profile 实机验收（§10），并按项目规则做独立模型家族 review
 
 ## 13. 变更历史
+
+### 2026-12-29 — 0.4.0-rc.2 兼容验证与门禁修复（双兼容 0.3.x，未发布）
+
+- 详见 §5.0.3：rc.2 相对 rc.1 无客户端代码变化；canary `next` 全绿、0.4.0-rc.2 与 0.1.7-rc.2 隔离无头 web shell 通过；修复 canary 预发布解析与时钟相关单测抖动；同步 README / CHANGELOG 并将版本置为 `0.4.0-rc.2`。
 
 ### 2026-12-27 — 0.4.0-rc.1 兼容收尾（双兼容 0.3.x，未发布）
 

@@ -24,7 +24,7 @@ Install from a local checkout with `dsh plugin --profile web add ./path/to/dsh-p
 
 **Restart `dsh web` after installing.** Then open **Plugins → `dsh-peakrate`** in the sidebar to see coverage and edit the refresh interval.
 
-> On 0.4.x the plugin keeps the official picker and adds rate badges through the inline `conversation.input.model.label` sub-slot; on 0.3.x it falls back to its own full selector fork. See [Compatibility](#compatibility).
+> On 0.4.x (and 0.3.x builds that declare it), the plugin keeps the official picker and adds rate badges through the inline `conversation.input.model.label` sub-slot; older builds fall back to its own full selector fork. See [Compatibility](#compatibility).
 
 ## What you see
 
@@ -95,8 +95,8 @@ The catalog is [offpeakclock.com/pricing.json](https://offpeakclock.com/pricing.
 
 | DeepSeek Harness | Status |
 |---|---|
-| `0.1.7-rc.2` / `0.3.x` | Supported via the full `0.1.7-rc.2` selector fork (automatic fallback); fresh-profile install verified end-to-end. |
-| `0.4.0-rc.1` (`cordis@4.3.0`, `schemastery@3.21.0`) | Supported via the official picker + our `conversation.input.model.label` inline contribution; dual-mode peer ranges, build/tests, host probe and an isolated headless web shell all pass. |
+| `0.1.7-rc.2` / older `0.3.x` | Supported via the full `0.1.7-rc.2` selector fork (automatic fallback); fresh-profile install verified end-to-end. |
+| `0.3.0-rc.2`+ / `0.4.0-rc.1`–`0.4.0-rc.2` (`cordis@4.3.0`, `schemastery@3.21.0`) | Supported via the official picker + our `conversation.input.model.label` inline contribution; dual-mode peer ranges, build/tests, host probe and an isolated headless web shell all pass. |
 
 Requires a build providing `conversation.input.model` (0.3.x) or `conversation.input.model.label` (0.4.x) and `plugins.bundle.config`. The plugin keeps a single `remote.session` inject key so `0.3.x` and `0.4` Cordis both activate cleanly.
 

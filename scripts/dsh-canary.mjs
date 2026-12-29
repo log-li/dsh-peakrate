@@ -98,10 +98,15 @@ function probe() {
     throw new Error('Upstream dsh no longer declares cordis / schemastery dependencies')
   }
   const semver = require(join(SEMVER, 'index.js'))
+  // Match npm's own resolution: prefer a stable version when one satisfies the
+  // range, and only fall back to prereleases for ranges that demand them.
+  // Otherwise a newly published `next` alpha (e.g. cordis 4.3.1-alpha.1 for
+  // `~4.3.0`) overrides the stable 4.3.0 and breaks the normal peer install.
   const resolveRange = (pkg, range) => {
     const versions = npmJson(['view', pkg, 'versions', '--json'])
     if (!Array.isArray(versions)) throw new Error(`No version list for ${pkg}`)
-    const exact = semver.maxSatisfying(versions, range, { includePrerelease: true })
+    const exact = semver.maxSatisfying(versions, range)
+      ?? semver.maxSatisfying(versions, range, { includePrerelease: true })
     if (!exact) throw new Error(`No published version of ${pkg} satisfies ${range}`)
     return exact
   }
@@ -137,7 +142,8 @@ function peer() {
     let version = state.resolved?.[name]
     if (!version && state.dependencies?.[name]) {
       const versions = npmJson(['view', name, 'versions', '--json'])
-      version = semver.maxSatisfying(versions, state.dependencies[name], { includePrerelease: true })
+      version = semver.maxSatisfying(versions, state.dependencies[name])
+        ?? semver.maxSatisfying(versions, state.dependencies[name], { includePrerelease: true })
     }
     if (!version) {
       // Fallback to the *package's own* dist-tags (not the host dsh dist-tag).

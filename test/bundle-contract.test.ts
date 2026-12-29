@@ -12,7 +12,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const clientBundle = fileURLToPath(new URL('../lib/client.js', import.meta.url))
@@ -522,32 +522,40 @@ describe('★ 0.4.x：conversation.input.model.label 内联子插槽（不遮蔽
   })
 
   it('ModelLabel 对 trigger / menu / option 三种 placement 均渲染官方名、原 badge 与倍率徽章', () => {
-    const regs = captureWith({ subagentAddress: () => undefined }, true).regs
-    const label = regs.find((r) => r.slot === 'conversation.input.model.label')!
-    const face = (label.options.inject as () => Record<string, unknown>)()
-    const ModelLabel = label.component as (props: Record<string, unknown>) => unknown
+    // ModelLabel 按当前时刻判定倍率；钉死 Monday 13:00 UTC（ollama peak 2×），
+    // 避免测试在真实峰时窗口里偶发失败。
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-09-14T13:00:00Z'))
+    try {
+      const regs = captureWith({ subagentAddress: () => undefined }, true).regs
+      const label = regs.find((r) => r.slot === 'conversation.input.model.label')!
+      const face = (label.options.inject as () => Record<string, unknown>)()
+      const ModelLabel = label.component as (props: Record<string, unknown>) => unknown
 
-    for (const placement of ['trigger', 'menu', 'option']) {
-      const tree = ModelLabel({
-        provider: { id: 'ollama', name: 'Ollama' },
-        model: {
-          id: 'deepseek-v4-flash:0731',
-          name: 'DeepSeek-V41-Flash',
-          badge: { text: { en: 'Free' }, tone: 'success' },
-        },
-        placement,
-        selected: placement === 'trigger',
-        profiles: face.profiles,
-        config: face.config,
-        t: face.t,
-        resolveText: face.resolveText,
-      })
-      const out = inspectTree(tree)
-      expect(out.text, placement).toContain('DeepSeek-V41-Flash')
-      expect(out.text, placement).toContain('Free') // 保留原有 model.badge
-      expect(out.tones, placement).toContain('success')
-      expect(out.text.some((s) => s.includes('1×')), placement).toBe(true) // 倍率徽章
-      expect(out.titles.some((s) => s.includes('DeepSeek-V41-Flash')), placement).toBe(true) // 内层 title 详情
+      for (const placement of ['trigger', 'menu', 'option']) {
+        const tree = ModelLabel({
+          provider: { id: 'ollama', name: 'Ollama' },
+          model: {
+            id: 'deepseek-v4-flash:0731',
+            name: 'DeepSeek-V41-Flash',
+            badge: { text: { en: 'Free' }, tone: 'success' },
+          },
+          placement,
+          selected: placement === 'trigger',
+          profiles: face.profiles,
+          config: face.config,
+          t: face.t,
+          resolveText: face.resolveText,
+        })
+        const out = inspectTree(tree)
+        expect(out.text, placement).toContain('DeepSeek-V41-Flash')
+        expect(out.text, placement).toContain('Free') // 保留原有 model.badge
+        expect(out.tones, placement).toContain('success')
+        expect(out.text.some((s) => s.includes('2×')), placement).toBe(true) // 倍率徽章
+        expect(out.titles.some((s) => s.includes('DeepSeek-V41-Flash')), placement).toBe(true) // 内层 title 详情
+      }
+    } finally {
+      vi.useRealTimers()
     }
   })
 
