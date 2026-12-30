@@ -15,6 +15,7 @@
  *
  * 输出：英文段 + `---` + 中文段（两段都缺时回落到一行提示）。
  * 抽取结果若含内部验证/发版自证词，直接退出码 1（门禁 2）。
+ * `--check` 找不到对应版本段（提取结果为空）同样退出码 1，不再空转放行。
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -132,6 +133,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const text = readFileSync(file, 'utf8')
   const notes = extractReleaseNotes(text, version)
+  if (checkOnly && notes.trim() === '') {
+    console.error(`Release notes not found for ${version} in ${file}`)
+    process.exit(1)
+  }
   try {
     assertReleaseNotesClean(notes)
   } catch (error) {

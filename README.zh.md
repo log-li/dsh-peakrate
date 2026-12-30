@@ -95,7 +95,7 @@ dsh plugin --profile web add dsh-peakrate
 
 | DeepSeek Harness | 状态 |
 |---|---|
-| `0.4.x`（`0.4.0-alpha.1` 及之后，含 `0.4.0-rc.2` / `0.4.0`；`cordis@4.3.0`、`schemastery@3.21.0`） | 支持 —— 官方选择器 + `conversation.input.model.label` 内联倍率徽章 + `plugins.bundle.config` 配置页。 |
+| `0.4.x`（`0.4.0-alpha.1` 及之后，含 `0.4.0-rc.2` / `0.4.0` / `0.4.1-alpha.1`；`cordis@4.2.2-alpha.x` / `4.3.0` / `4.3.1-alpha.1`、`schemastery@3.20.2-alpha.x` / `3.21.0` / `3.21.1-alpha.1`） | 支持 —— 官方选择器 + `conversation.input.model.label` 内联倍率徽章 + `plugins.bundle.config` 配置页。 |
 
 `dsh-peakrate` 0.5.0+ 仅支持 `@deepseek-ai/dsh@0.4.x`，需要宿主提供 `conversation.input.model.label` 子插槽与 `plugins.bundle.config`。旧版模型选择器 fork 已移除；原生搜索、Team、移动端与详情面板全部保留。
 

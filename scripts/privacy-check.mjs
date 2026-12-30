@@ -8,6 +8,11 @@
  * bot/工具名，立即以退出码 1 失败。即使最新提交把敏感词删掉，只要祖先未推提交里
  * 还残留，也会在历史扫描中命中。
  *
+ * 真实 git 工作区（被测目录自身就是工作区根）始终跑完整工作树 + 历史扫描，不降级。
+ * 仅当被测目录确实不是 git 工作区（例如 canary 复制出的无 `.git` 隔离目录、解包后
+ * 的 tarball 目录）时，改为递归扫描文件系统（跳过 `.git` 与 `node_modules`），并
+ * 明确跳过 git 历史扫描、在通过输出中注明。
+ *
  * 用法：
  *   node scripts/privacy-check.mjs [--base origin/main] [--root <dir>]
  *
@@ -15,7 +20,7 @@
  * 不排除任何业务代码或测试）。
  */
 import { execFileSync } from 'node:child_process'
-import { readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { join } from 'node:path'
 
@@ -140,6 +145,57 @@ function resolveBase(root, base) {
   throw new Error(`cannot resolve base ref ${base}; fetch full history (origin/main) first`)
 }
 
+/** 非 git 工作区递归扫描时跳过的目录（依赖与版本库元数据不属于本仓库源码）。 */
+const NON_GIT_SKIP_DIRS = new Set(['.git', 'node_modules'])
+
+/** 被测目录自身是否就是 git 工作区根（子目录不算，避免误用父仓库历史）。 */
+function isGitWorktree(root) {
+  try {
+    const top = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+    if (!top) return false
+    return realpathSync(top) === realpathSync(root)
+  } catch {
+    return false
+  }
+}
+
+function scanWorkingTreeFs(root, rules, findings) {
+  let scanned = 0
+  const walk = (dir, relPrefix) => {
+    let entries
+    try {
+      entries = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      const rel = relPrefix === '' ? entry.name : `${relPrefix}/${entry.name}`
+      if (entry.isDirectory()) {
+        if (NON_GIT_SKIP_DIRS.has(entry.name)) continue
+        walk(join(dir, entry.name), rel)
+        continue
+      }
+      if (!entry.isFile()) continue
+      if (rel === SELF_REL) continue
+      let buffer
+      try {
+        buffer = readFileSync(join(dir, entry.name))
+      } catch {
+        continue
+      }
+      if (isBinary(buffer)) continue
+      scanned += 1
+      scanText(buffer.toString('utf8'), rel, rules, findings)
+    }
+  }
+  walk(root, '')
+  return scanned
+}
+
 function scanWorkingTree(root, rules, findings) {
   const raw = git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
   const files = raw.split('\0').filter(Boolean)
@@ -221,8 +277,11 @@ function main() {
   const rules = buildRules()
   const findings = []
 
-  const filesScanned = scanWorkingTree(root, rules, findings)
-  const commitsScanned = scanHistory(root, base, rules, findings)
+  const gitWorktree = isGitWorktree(root)
+  const filesScanned = gitWorktree
+    ? scanWorkingTree(root, rules, findings)
+    : scanWorkingTreeFs(root, rules, findings)
+  const commitsScanned = gitWorktree ? scanHistory(root, base, rules, findings) : 0
 
   if (findings.length > 0) {
     console.error(`privacy check failed: ${findings.length} finding(s)`)
@@ -240,7 +299,9 @@ function main() {
     process.exit(1)
   }
   console.log(
-    `privacy check passed (${filesScanned} working-tree files, ${commitsScanned} unpushed commits)`,
+    gitWorktree
+      ? `privacy check passed (${filesScanned} working-tree files, ${commitsScanned} unpushed commits)`
+      : `privacy check passed (${filesScanned} working-tree files, git history scan skipped: not a git worktree)`,
   )
 }
 

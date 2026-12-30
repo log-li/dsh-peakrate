@@ -119,6 +119,17 @@ describe('★ release notes 抽取', () => {
     }
   })
 
+  it('★ 红：--check 找不到对应版本段时退出 1（不再空转放行）', () => {
+    for (const version of ['99.99.99', 'v99.99.99']) {
+      const missing = spawnSync(process.execPath, [script, '--check', version], {
+        encoding: 'utf8',
+      })
+      expect(missing.status, `${version}: ${missing.stderr}`).toBe(1)
+      expect(missing.stderr).toContain(version)
+      expect(missing.stderr).toMatch(/not found/i)
+    }
+  })
+
   it('★ release.yml 调脚本抽取、发版前先做过程词校验，且不再内联手写切片', () => {
     expect(workflow).toContain('node scripts/release-notes.mjs')
     expect(workflow).toContain('node scripts/release-notes.mjs --check')

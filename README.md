@@ -95,7 +95,7 @@ The catalog is [offpeakclock.com/pricing.json](https://offpeakclock.com/pricing.
 
 | DeepSeek Harness | Status |
 |---|---|
-| `0.4.x` (`0.4.0-alpha.1` and later, including `0.4.0-rc.2` / `0.4.0`; `cordis@4.3.0`, `schemastery@3.21.0`) | Supported — the official picker plus our `conversation.input.model.label` inline rate badge and the `plugins.bundle.config` settings page. |
+| `0.4.x` (`0.4.0-alpha.1` and later, including `0.4.0-rc.2` / `0.4.0` / `0.4.1-alpha.1`; `cordis@4.2.2-alpha.x` / `4.3.0` / `4.3.1-alpha.1`, `schemastery@3.20.2-alpha.x` / `3.21.0` / `3.21.1-alpha.1`) | Supported — the official picker plus our `conversation.input.model.label` inline rate badge and the `plugins.bundle.config` settings page. |
 
 `dsh-peakrate` 0.5.0+ supports only `@deepseek-ai/dsh@0.4.x` and requires the `conversation.input.model.label` sub-slot and `plugins.bundle.config`. The legacy model-selector fork has been removed; native search, Team, mobile and detail-pane features stay intact.
 

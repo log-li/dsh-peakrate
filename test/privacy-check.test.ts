@@ -48,6 +48,13 @@ function initRepo(): string {
   return dir
 }
 
+/** 无 `.git` 的隔离目录（模拟 canary 复制出的目录 / npm pack 解包目录）。 */
+function initNoGitDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'privacy-check-nogit-'))
+  writeFileSync(join(dir, 'README.md'), 'clean\n')
+  return dir
+}
+
 function runCheck(cwd: string) {
   return spawnSync(process.execPath, [SCRIPT], { cwd, encoding: 'utf8' })
 }
@@ -116,6 +123,33 @@ describe('★ 隐私门禁（工作树 + origin/main..HEAD 待推历史）', () 
       const result = runCheck(dir)
       expect(result.status, result.stderr).toBe(0)
       expect(result.stdout).toContain('privacy check passed')
+    } finally {
+      cleanup(dir)
+    }
+  })
+
+  it('★ 绿：无 .git 的隔离目录改为文件系统扫描并通过（canary / tarball 场景）', () => {
+    const dir = initNoGitDir()
+    try {
+      expect(existsSync(join(dir, '.git'))).toBe(false)
+      const result = runCheck(dir)
+      expect(result.status, result.stderr).toBe(0)
+      expect(result.stdout).toContain('privacy check passed')
+      expect(result.stdout).toContain('git history scan skipped')
+    } finally {
+      cleanup(dir)
+    }
+  })
+
+  it('★ 红：无 .git 的隔离目录仍检出工作树里的敏感 token', () => {
+    const dir = initNoGitDir()
+    try {
+      writeFileSync(join(dir, 'config.txt'), `key=${SECRET_TOKEN}\n`)
+      const result = runCheck(dir)
+      expect(result.status, result.stderr).toBe(1)
+      expect(result.stderr).toContain('privacy check failed')
+      expect(result.stderr).toContain('API key token')
+      expect(result.stderr).toContain('config.txt')
     } finally {
       cleanup(dir)
     }

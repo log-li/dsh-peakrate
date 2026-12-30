@@ -282,7 +282,7 @@ period 名 + `allDay` 窗口未消费（已映射的 zai 系当场显示错倍�
 
 - **当前方案**：0.4.x 的官方模型选择器在 `conversation.input.model` 内暴露 `label` 子插槽；本插件以 `priority: 1` 纯追加注册（`ModelLabel`），在官方模型名与原有 provider badge 旁渲染倍率徽章，**不注册也不遮蔽 `conversation.input.model`**。原生搜索、Team、移动端与详情面板全部保留。
 - **旧 fork 已删除**：`ModelSelect.tsx`（基于 `0.1.7-rc.2` 官方组件的完整替换实现）、`INTENTIONALLY_SHADOWED` 清单、`supportsModelLabelSlot()` 探测与 fork 回退/撤回逻辑，以及仅为 fork 服务的样式、locale 键与 primitives 声明均已移除。
-- **兼容边界**：`peerDependencies["@deepseek-ai/dsh"] = >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`（按默认 `semver.satisfies` 语义：命中 `0.4.0-rc.2` / `0.4.0` / `0.4.1-alpha.1`，拒绝 `0.3.0-rc.5` / `0.1.7-rc.2` 与 `0.5.0-alpha.1`）；`cordis` / `schemastery` 范围不变，覆盖 `0.4.0-rc.2` 携带的 `4.3.0` / `3.21.0`。
+- **兼容边界**：`peerDependencies["@deepseek-ai/dsh"] = >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`（按默认 `semver.satisfies` 语义：命中 `0.4.0-rc.2` / `0.4.0` / `0.4.1-alpha.1`，拒绝 `0.3.0-rc.5` / `0.1.7-rc.2` 与 `0.5.0-alpha.1`）；`cordis` 范围 `~4.2.2-alpha.1 || ~4.3.0 || >=4.3.1-alpha.1 <4.4.0-0`，`schemastery` 范围 `~3.20.2-alpha.1 || ~3.21.0 || >=3.21.1-alpha.1 <3.22.0-0`，按默认 `semver.satisfies` 覆盖 `0.4.0-alpha.1`（`4.2.2-alpha.x` / `3.20.2-alpha.x`）、`0.4.0-rc.2`（`4.3.0` / `3.21.0`）与 `0.4.1-alpha.1`（`4.3.1-alpha.1` / `3.21.1-alpha.1`）。
 - **宿主缺少该子插槽时**：`slots.inject` 静默等待，不报错；工具行徽章（§5.1）与配置页（§5.4）不受影响。**不再回退到任何选择器 fork。**
 - **历史**：0.4.0-rc.1/rc.2 期间曾以 `supportsModelLabelSlot()` 按 `slots.spec()` 判定并在 `0.1.7-rc.2` 上回退 fork（见 §13）；后续按条目 91 彻底移除 0.3.x / 0.1.7 兼容。旧宿主用户请留在 `dsh-peakrate@0.4.0`。
 - **`remote.session` 服务键**：保留单个 `remote.session` 注入键（0.4 的 cordis 把注入名中的 `.` 归一化成 `:` 后匹配），契约测试钉死禁止双列。
@@ -496,8 +496,8 @@ dsh-peakrate/
 7. **控制台 `pageerror` 与 `console error` 均为 0**
 
 **仓库级门禁（2026-12-30 新增）**：
-- Release notes 抽取脚本内置过程词硬拦截（内部验证/发版自证词，命中 exit 1）；`release.yml` 在 publish 前以 `--check` 运行，红绿用例见 `test/release-notes.test.ts`。
-- 隐私门禁 `npm run check:privacy` 扫描当前工作树 + `origin/main..HEAD` 每个待推 commit 的 diff 新增行与 commit message；红绿用例见 `test/privacy-check.test.ts`，并接入 CI 与 release workflow。
+- Release notes 抽取脚本内置过程词硬拦截（内部验证/发版自证词，命中 exit 1），且 `--check` 找不到对应版本段时 exit 1；`release.yml` 在 publish 前以 `--check` 运行，红绿用例见 `test/release-notes.test.ts`。
+- 隐私门禁 `npm run check:privacy` 扫描当前工作树 + `origin/main..HEAD` 每个待推 commit 的 diff 新增行与 commit message；真实 git 工作区始终跑完整扫描，仅被测目录本身不是 git 工作区（如 canary 复制出的无 `.git` 目录或解包 tarball）时改为文件系统递归扫描（跳过 `.git` / `node_modules`）并明确跳过 git 历史；红绿用例见 `test/privacy-check.test.ts`，并接入 CI 与 release workflow。
 
 **未验证（如实标注）**：配置保存的**落盘链**（隔离 profile 写入受限）、官方 Desktop App、
 Linux/Windows、中文界面下的实机文案。
@@ -584,6 +584,13 @@ Linux/Windows、中文界面下的实机文案。
 5. **验证**：装进 web profile 实机验收（§10），并按项目规则做独立模型家族 review
 
 ## 13. 变更历史
+
+### 2026-12-30 — PR #7 顺手修复：非 git 隐私扫描 + 0.4.1-alpha.1 peer 范围 + release-notes / CHANGELOG 收尾
+
+- **隐私门禁非 git 路径**：`scripts/privacy-check.mjs` 仅在目录自身是 git 工作区根时跑工作树 + 历史全量扫描；无 `.git` 目录（canary 复制目录、npm pack 解包目录）改为文件系统递归扫描（跳过 `.git` / `node_modules`）并跳过历史，输出注明。`test/privacy-check.test.ts` 补非 git 红绿用例。
+- **peer 范围补齐 `0.4.1-alpha.1`**：`@deepseek-ai/dsh@0.4.1-alpha.1` 依赖 `cordis ~4.3.1-alpha.1` / `schemastery ~3.21.1-alpha.1`；`package.json` 与锁文件更新为 `cordis: ~4.2.2-alpha.1 || ~4.3.0 || >=4.3.1-alpha.1 <4.4.0-0`、`schemastery: ~3.20.2-alpha.1 || ~3.21.0 || >=3.21.1-alpha.1 <3.22.0-0`，默认 `semver.satisfies` 实测同时接受 `0.4.0-rc.2` 与 `0.4.1-alpha.1`（并保留 `0.4.0-alpha.1`），`dsh` 仍拒绝 `0.3.x`；`test/peer-ranges.test.ts` 钉死矩阵。
+- **`release-notes.mjs --check` 缺失版本段**：`--check <version>` 在 CHANGELOG 找不到版本段时 exit 1 并报错，不再空转放行；`test/release-notes.test.ts` 补红测。
+- **CHANGELOG 链接定义**：中英两块 `[Unreleased]` 基准改为 `v0.4.0...HEAD`，补 `[0.4.0]` 定义，每条链接定义独占一行。
 
 ### 2026-12-30 — 仓库级硬门禁：Release notes 过程词拦截 + 待推历史隐私扫描
 

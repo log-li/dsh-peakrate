@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - DeepSeek Harness `0.3.x` and `0.1.7` support has been removed together with the legacy model-selector fork fallback. Users on those harness versions should stay on `dsh-peakrate@0.4.0`.
 
+### Fixed
+
+- The `cordis` and `schemastery` peer ranges now also cover the prerelease versions shipped with `@deepseek-ai/dsh@0.4.1-alpha.1`, while keeping `@deepseek-ai/dsh@0.4.0-rc.2` supported.
+
 ## [0.4.0] - 2026-12-29
 
 ### Changed
@@ -109,8 +113,11 @@ First public release.
 - A cross-midnight window belongs to **the day it starts** — for overrides exactly as for regular peak windows.
 - Campaign overrides reject zero-length windows and malformed dates at parse time, because the catalog is fetched at runtime.
 
-[Unreleased]: https://github.com/log-li/dsh-peakrate/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/log-li/dsh-peakrate/compare/v0.2.2...v0.3.0 [0.2.0]: https://github.com/log-li/dsh-peakrate/compare/v0.1.0...v0.2.0 [0.1.0]: https://github.com/log-li/dsh-peakrate/releases/tag/v0.1.0
+[Unreleased]: https://github.com/log-li/dsh-peakrate/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/log-li/dsh-peakrate/releases/tag/v0.4.0
+[0.3.0]: https://github.com/log-li/dsh-peakrate/compare/v0.2.2...v0.3.0
+[0.2.0]: https://github.com/log-li/dsh-peakrate/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/log-li/dsh-peakrate/releases/tag/v0.1.0
 
 # 更新日志
 
@@ -127,6 +134,10 @@ First public release.
 ### 移除
 
 - 移除对 DeepSeek Harness `0.3.x` 与 `0.1.7` 的支持，以及旧版模型选择器 fork 回退逻辑。仍停留在这些宿主版本的用户请继续使用 `dsh-peakrate@0.4.0`。
+
+### 修复
+
+- `cordis` 与 `schemastery` 的 peer 范围现在也覆盖 `@deepseek-ai/dsh@0.4.1-alpha.1` 携带的预发布版本，同时保持对 `@deepseek-ai/dsh@0.4.0-rc.2` 的支持。
 
 ## [0.4.0] - 2026-12-29
 
@@ -221,4 +232,7 @@ First public release.
 - 跨午夜窗口归属**它开始的那一天** —— override 与常规峰时窗口语义一致。
 - 活动 override 在**解析期**就拒绝零长度窗口与非法日期，因为目录是运行时拉取的。
 
-[Unreleased]: https://github.com/log-li/dsh-peakrate/compare/v0.2.0...HEAD [0.2.0]: https://github.com/log-li/dsh-peakrate/compare/v0.1.0...v0.2.0 [0.1.0]: https://github.com/log-li/dsh-peakrate/releases/tag/v0.1.0
+[Unreleased]: https://github.com/log-li/dsh-peakrate/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/log-li/dsh-peakrate/releases/tag/v0.4.0
+[0.2.0]: https://github.com/log-li/dsh-peakrate/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/log-li/dsh-peakrate/releases/tag/v0.1.0
