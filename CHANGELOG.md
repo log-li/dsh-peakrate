@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
 ### Changed
 
 - `dsh-peakrate` now supports only DeepSeek Harness `0.4.x`: rate badges are added through the official inline model label, and the built-in model picker is no longer replaced.
@@ -113,7 +115,8 @@ First public release.
 - A cross-midnight window belongs to **the day it starts** — for overrides exactly as for regular peak windows.
 - Campaign overrides reject zero-length windows and malformed dates at parse time, because the catalog is fetched at runtime.
 
-[Unreleased]: https://github.com/log-li/dsh-peakrate/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/log-li/dsh-peakrate/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/log-li/dsh-peakrate/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/log-li/dsh-peakrate/releases/tag/v0.4.0
 [0.3.0]: https://github.com/log-li/dsh-peakrate/compare/v0.2.2...v0.3.0
 [0.2.0]: https://github.com/log-li/dsh-peakrate/compare/v0.1.0...v0.2.0
@@ -126,6 +129,8 @@ First public release.
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)， 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
 ## [Unreleased]
+
+## [0.5.0] - 2026-12-30
 
 ### 变更
 
@@ -232,7 +237,8 @@ First public release.
 - 跨午夜窗口归属**它开始的那一天** —— override 与常规峰时窗口语义一致。
 - 活动 override 在**解析期**就拒绝零长度窗口与非法日期，因为目录是运行时拉取的。
 
-[Unreleased]: https://github.com/log-li/dsh-peakrate/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/log-li/dsh-peakrate/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/log-li/dsh-peakrate/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/log-li/dsh-peakrate/releases/tag/v0.4.0
 [0.2.0]: https://github.com/log-li/dsh-peakrate/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/log-li/dsh-peakrate/releases/tag/v0.1.0
