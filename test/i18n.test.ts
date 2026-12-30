@@ -48,14 +48,11 @@ describe('★ 双语字典契约（zh / en）', () => {
     expect(cjk).toEqual([])
   })
 
-  it('中文值里不含成句英文（漏译的另一种形态，允许 Default 这类专名）', () => {
+  it('中文值里不含成句英文（漏译的另一种形态）', () => {
     const start = SRC.indexOf('const zh: Record<string, string> = {')
     const block = SRC.slice(start, SRC.indexOf('\n}', start))
-    const allow = new Set(['effort.providerDefault'])
     const latin = [...block.matchAll(/^\s*'([^']+)':\s*'([^']*)'/gm)]
-      .filter(([key, , value]) => {
-        const k = key as string
-        if (allow.has(k)) return false
+      .filter(([, , value]) => {
         return /[A-Za-z]{4,}\s+[A-Za-z]{4,}/.test(value as string) && !/[\u4e00-\u9fff]/.test(value as string)
       })
       .map(([, key]) => key as string)

@@ -83,12 +83,12 @@ const DEFAULT_CATALOG_URL = 'https://offpeakclock.com/pricing.json'
 const DEFAULT_REFRESH_HOURS = 24
 
 /**
- * 插件配置 schema —— ★ **这就是 0.1.7 的「设置命名空间注册」**。
+ * 插件配置 schema —— ★ **这就是设置命名空间注册**。
  *
- * DSH 0.1.7 删除了 `settings.installSection(...)` 那套安装 API（0.1.5 时代的
- * 写法）：现在**模块导出的 `Config` 就是唯一的注册路径** ——
+ * 当前 DSH 以**模块导出的 `Config` 作为唯一的注册路径** ——
  * `settings.describe()` 取的是 `entry.fiber.runtime.Config`，命名空间就等于
  * profile 里这条 loader entry 的 `id`（即 `peakrate`，见 `cordis.patch.yml`）。
+ * 旧的 `settings.installSection(...)` 安装 API 已不存在。
  *
  * 标了 `volatile()` 的字段是**可在界面里即时编辑**的（无需重载插件）：schema
  * 校验会把它解析成一个**稳定引用**，用户保存后由 loader 直接把新值写进该引用，
@@ -445,8 +445,8 @@ export function apply(ctx: Context, config: Config = {}): void {
    * 那个**稳定引用**，并向**本插件 fiber** 发一次 `loader/volatile-update`。
    * 事件不带值，所以这里重新 `readOptions(config)` 取当前值。
    *
-   * 这就是 0.1.7 之后「配置项可在界面里编辑并即时生效」的接线方式 ——
-   * 替代了 0.1.5 时代那套 `setSource`（只交接一次）/`onChange` 契约。
+   * 这就是「配置项可在界面里编辑并即时生效」的接线方式（旧版
+   * `setSource` / `onChange` 契约已被上游移除）。
    */
   ctx.on('loader/volatile-update', () => {
     const hours = readOptions(config).refreshIntervalHours ?? DEFAULT_REFRESH_HOURS

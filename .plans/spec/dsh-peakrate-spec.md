@@ -1,8 +1,8 @@
 # dsh-peakrate — composer 工具行内的峰谷倍率指示插件
 
-Status: implemented（**0.1.7-rc.2** 重基线完成并隔离实例端到端验证通过，2026-09-26）
+Status: implemented（**0.4.x** 官方内联标签方案完成并隔离实例端到端验证通过；0.3.x / 0.1.7 fork 兼容已移除，2026-12-30）
 创建于: 2026-09-11
-最近更新: 2026-09-30
+最近更新: 2026-12-30
 包名: `dsh-peakrate`
 
 > **本文档为活文档**：描述本插件**现在是什么样**，随设计迭代滚动更新。
@@ -216,7 +216,7 @@ topped-up balance or granted balance」+ off-peak 为 peak 一半、peak 为 UTC
 > “exhausted account quota **or balance**”，`ACCOUNT_QUOTA_EXCEEDED_CODE` 指向 **billing page**；
 > 官方价目 Deduction Rules 覆盖 topped-up / granted balance 且按峰谷倍率扣
 > （<https://api-docs.deepseek.com/quick_start/pricing/>）。
-> 曾属**漏项**：`src/client/ModelSelect.tsx:757` 早已特判该 provider 的排序与展示名，只有匹配层漏配。
+> 曾属**漏项**：旧版选择器 fork 早已特判该 provider 的排序与展示名，只有匹配层漏配。
 
 > ✅ **已实现（2026-09-30）**：`publicHolidayDates` 现已接通 ——
 > `catalog.ts`（声明 + `isIsoDate` 逐条校验真实日历日 + 去重升序）→ `matching.ts` / `schedule.ts`（类型）
@@ -278,112 +278,14 @@ period 名 + `allDay` 窗口未消费（已映射的 zai 系当场显示错倍�
 
 ## 5. 显示规则
 
-### 5.0 载体终案：**完整 fork 官方选择器 + 每行倍率徽章**（2026-09-12 二次修订）
+### 5.0 载体终案：**官方 `conversation.input.model.label` 内联子插槽（纯追加，无 fork）**（2026-12-30）
 
-**用户明确要求**在模型选择器**内部**看到各模型倍率。经技术核查：
-
-- 官方 `@deepseek-ai/dsh-client-ui-model-selection`（**MIT**）注册
-  `conversation.input.model` 时**不声明 `children`**，组件内 **0 处 `renderSlot`**
-  → **内部没有任何扩展点**。
-- 因此「在选择器里加一层」**只有一条路：完整重写该选择器**。
-
-**决策**：采纳 fork 方案，但以**工程纪律**压制其风险：
-
-| 风险 | 缓解 |
-|---|---|
-| 移植 402 行交互（键盘导航 / aria / portal 定位 / toast / effort / 加载与错误态）出错 → 又换不了模型 | **忠实移植**，不「简化」；逐项对照官方产物 |
-| 依赖解析不出（图标 / react-dom） | 已核实官方 client 的 require 清单：`react` `react/jsx-runtime` `react-dom` `@deepseek-ai/dsh-client-ui-primitives` `@deepseek-ai/cordis` `@deepseek-ai/dsh-client-store` **均可解析**；图标名以官方实际使用为准 |
-| 回归到「遮蔽自带 UI」 | 只替换**一个**槽位且**功能超集**；隔离实例逐条验证交互 |
-| 官方后续更新不跟随 | 记录上游版本（`0.1.5-rc.1`）；升级时对照重移植 |
-
-**保留** §5.1 的可加性徽章（`conversation.input.left`）：它是**免开菜单的随手可见**，
-与本方案的「菜单内逐行对比」互补，不重复。
-
-### 5.0.1 DSH 0.1.7-rc.2 适配审计（2026-09-25 审计 → 2026-09-26 实现并验证）
-
-**审计基线**：DSH 源码 `dsh-v0.1.7-rc.2`（HEAD `477b4f4`）、官方 Desktop App `0.1.7-rc.2`，以及本机 `dsh-peakrate` `0.2.2` 的源码与构建产物。当前结论是：**Peakrate 的 host bundle 能被 Desktop inventory 看到并启用，但 client 选择器尚未证明兼容 0.1.7-rc.2；在完成本节的重基线与浏览器 E2E 前，不得把“bundle enabled”写成“UI verified”。**
-
-#### 已确认的硬阻塞
-
-| 位置 | 0.1.7-rc.2 事实 | Peakrate 0.2.2 现状 | 风险 |
-|---|---|---|---|
-| 客户端 primitive 导出 | 官方 selector 使用 `Icon*OutlineRegular`、`MenuSurface`、`StateDot`、`Toast`；安装的 `dsh-client-ui-primitives` 不再导出旧的 `Icon*Outline16/14` | `ModelSelect.tsx` 与 `SettingsSection.tsx` 仍 import 旧名称，`lib/client.js` 也保留旧引用 | client bundle 加载或首次渲染时得到 `undefined` 图标，核心选择器可能整块失败 |
-| 模型目录状态 | `ModelDirectoryState` 新增/明确 `routable`、`retainedEffort`、`pending`；官方用 `pending !== null` 判定 busy，并在选中模型暂不可用时保留 effort 文案 | 本地 `DirectoryState` 只有较旧的字段；busy 主要看 `status === 'selecting'` | 选择中反馈、不可用模型的 effort、目录刷新边界与官方不一致 |
-| 选择结果 | 官方 `select()` 返回 `Promise<RemoteResult<void> | undefined>`，错误保留 `error.code/message`，并处理 `session/writer-held` | 本地注入面把它压成 `Promise<boolean>`，再用目录错误文本兜底 | 丢失官方错误语义；可能把失败显示成普通 toast 或错误关闭菜单 |
-| Provider 排序 | 官方对 `state.groups` 做 `toSorted`，固定 `deepseek-account`、`deepseek-official`、其他 provider 的顺序 | fork 直接按 `state.groups` 遍历 | Desktop/Web 的目录顺序可能与官方不同，回归对照无法成立 |
-| 设置卡片 slot | 0.1.7-rc.2 的 Plugin Manager 使用 `plugins.item`、`plugins.bundle.config`、`plugins.row.config`；bundle 配置 key 是 npm 包名 | 仍注册 `settings.plugin.item`，且使用旧的 `settings.installSection` 契约 | 0.1.7 没有该旧 slot/安装 API 时，卡片不渲染或注册链断裂 |
-| host 设置写入 | 当前设置面使用 `configForms` / `settings.mutate` 与 revision fencing | host 仍按旧 `installSection(setSource/onChange)` 形态维护 `live` | 配置编辑、保存、冲突处理不能直接沿用旧实现 |
-
-#### 结论与目标实现
-
-1. **不要在旧 fork 上做“换图标名 + 改几个字段”的增量修补。** 先以 0.1.7-rc.2 官方 `dsh-client-ui-model-selection` 的 `ModelSelect.tsx`、`directory.ts`、`slots.ts` 和 `index.ts` 为基线重做移植，再只叠加 Peakrate 的行内倍率/倒计时增量。这样才能保留官方的 `MenuSurface` 定位、键盘与焦点、`aria-*`、loading/error/retry、pending 行内 spinner、不可用模型处理、`RemoteResult` toast、`routable/retainedEffort` 和 provider 排序。
-2. **状态与选择契约必须整体升级**：`DirectoryState` 对齐官方 `ModelDirectoryState`（至少补 `routable`、`retainedEffort`、`pending`）；`select()` 保留 `RemoteResult<void> | undefined`，不要转成 boolean；`busy` 以 `pending` 为准；effort 标签在当前模型暂时不在目录时使用 `retainedEffort`。
-3. **重做设置载体**：把 `settings.plugin.item` / `installSection` 迁移到当前 Plugin Manager 的 `plugins.bundle.config`，key 使用 bundle 包名 `dsh-peakrate`（不是 host 配置 namespace `peakrate`）。页面按当前 `PluginConfigViewProps` 的 `view: 'summary' | 'page'` 与 `form` 契约渲染；Host 配置写入改走当前 `configForms`/`settings.mutate` 与 revision fence。`peakrate` namespace 仍可作为 host schema 的配置 id，但不能再把它误当成 UI slot key。
-4. **保留 CJS loader，但重新核对 module graph**：当前 `dsh-client-modules` 仍以 `window.__ModuleLoader__.load({ id, factory })` 的 CJS factory 加载普通 client bundle，因此现有 wrapper 方向正确；重基线时必须逐项核对 `@deepseek-ai/*` baseline/external、chunk、factory 导出和 source map，不以 0.1.5 的 externals 清单为契约。
-5. **区分 normal bundle 与 dynamic runner 的 priority 规则**：当前 `ui-slots` 的静态 slot core 仍支持显式 shadow priority，`conversation.input.model` 也仍是 `single` + `shadows-shipped-ui`；普通 `dsh-client-modules` bundle 应继续验证/保留 `priority: -1`。只有真正经 `cordis-client-runner` 动态装载的 package 才适用其“自动分配更低 priority、不要手传 priority”的规则，不能把两条 lane 混写。
-6. **功能超集门禁**：重基线后的替换器必须逐项通过官方 0.1.7-rc.2 的模型选择、effort 选择、pending/失败 toast、键盘导航、portal/滚动/缩放定位、外部点击与失焦关闭、无 Session/子代理隐藏行为；在此之上再验证每个模型行的倍率徽章、当前模型倒计时、无匹配模型不渲染，以及 composer 工具行的追加徽章。
-
-#### 迁移与验证顺序
-
-1. 在隔离 profile 用 0.1.7-rc.2 官方包建立“官方 selector-only”基线，记录真实 DOM、键盘路径、网络请求与 console/pageerror。
-2. 重基线 Peakrate client bundle；先跑 typecheck、构建产物契约和纯函数测试，再跑隔离浏览器 E2E；不通过前不写入 Desktop profile。
-3. 迁移设置卡片到 `plugins.bundle.config`，验证 bundle 页面能打开、配置可保存、revision 冲突不会覆盖新值；再验证 `peakrate` host namespace 的 live config 与页面显示一致。
-4. 最后才在 Web 与官方 Desktop profile 启用；两边都用独立 profile、独立锁文件/依赖图和可回滚备份。Desktop host inventory 通过不等于 client E2E 通过，必须分别记录。
-5. 失败时优先退回只注册 `conversation.input.left` 的追加式徽章，暂时不注册 `conversation.input.model`；不得以一个残缺替换器继续遮蔽官方核心 UI。
-
-**本节状态（2026-09-26 更新）：已实现并验证。**
-
-- **六条硬阻塞全部证实为真**（逐条对照 `dsh-v0.1.7-rc.2` 源码），且**在上线前就已实际爆发**：
-  用户 web profile（0.1.7-rc.2）的启动日志里是
-  `TypeError: settings.installSection is not a function`（host fiber 加载失败），
-  client 侧则因旧图标名在 render 期得到 `undefined`。旧版 `0.2.2` 在 0.1.7 上是**坏的**。
-- **两处措辞需修正（审计结论仍是「要重基线」，只是理由更准确）**：
-  1. 「安装的 `dsh-client-ui-primitives` 不再导出旧名」——该包**并不作为独立目录安装**：
-     DSH 前端 shell（`dsh-web-frontend` 的产物）把它注册为 baseline 模块，client 插件在
-     运行时按名 require。事实不变（`Icon*Outline16/14` 在 0.1.7 的导出面上为 0），
-     但排查时不要去找那个目录。
-  2. 「`DirectoryState` 至少补 `routable`」——**composer 座并不读 `routable`**（官方也只有
-     `/model` 弹窗消费它）。本插件不 fork 弹窗，故只补 `retainedEffort` 与 `pending` 即可；
-     声明用不到的字段只会掩盖真实依赖面。
-- **验证证据（隔离 profile `peakrate-test`，0.1.7-rc.2，端口 3099，Playwright 无头）**：
-  ① `pageerror` / `console error` **均为 0**；
-  ② fork 的选择器正常渲染并打开（根面板两项 → 钻进模型列表）；
-  ③ 每行倍率徽章正确（`DeepSeek-V41-Flash 1× · 1d 19h`、`MiMo-V2.5 1× credits · 10h 12m`、
-     `GLM 5.3 Flash 0.5× · 9h 12m`），未匹配行（`ox-alpha` / `Kimi K3` / chat 通道模型）**什么都不显示**；
-  ④ **真的切了模型**：点 `DeepSeek-V41-Flash` → 触发器由 `Space Bunny Free` 变为
-     `DeepSeek-V41-Flash`，composer 工具行随即出现徽章 `1× · 1d 19h`（追加式呈现与 fork 互补，实测成立）；
-  ⑤ 同一时刻不同时区的倒计时**各自不同**：DeepSeek（Asia/Shanghai）`1d 19h` vs
-     Ollama（UTC）`2d 6h` vs xiaomi（北京时每日）`10h 12m` —— 这是本插件区别于 DeepSeek 专用插件的核心证据；
-  ⑥ 配置页：`[data-plugin-config]` 区渲染、`#dsh-peakrate-refresh-interval` 字段可编辑、
-     覆盖表 9 行且**无 ⚠ 告警**、`Save` / `Refresh now` 可用。
-- **交付前「覆盖穷举」审计抓到一处真实缺口（已修）**：实机覆盖表把 `opencode-go-chat`
-  标成「整组零命中且无理由」——即 2026-09-12 那条教训的同一形态（缺少决策 = 静默漏配）。
-  查证 `https://opencode.ai/docs/zen/` 的 Pricing 表：Zen 按 token **平价**结算、没有
-  peak/off-peak 条目（含限免 stealth 模型），即**上游本身没有时段倍率可继承** →
-  按流程写入 `UNMATCHED_BY_DESIGN`（附依据链接与「与 `opencode-go` 的区别」说明），
-  复查后告警归零。
-- **仍属未跑/未证的边界**（如实记录，不默认没问题）：
-  - 配置页的**保存写盘**未在本环境验证：隔离 profile 的首启告示 ack 写不进去
-    （`The acknowledgement could not be saved`），说明该 profile 的配置文档写入受限；
-    因此「改数值 → Save → 落盘 → 重载仍在」这条链**只验到字段可编辑与控件存在**。
-  - Web 中文界面下的文案未在本次 E2E 截图取证（仅英文界面取证）；双语键集由
-    `test/i18n.test.ts` 静态强制。
-  - 官方 Desktop App（`0.1.7-rc.2`）与 Linux/Windows 未验证。
-
-### 5.0.2 DSH 0.4.0-rc.1 兼容收尾（已定案，决议见下方）
-
-- **基线核对**：npm dist-tag `next` = `@deepseek-ai/dsh@0.4.0-rc.1`（2026-12-26T16:31:22Z），依赖 `cordis@~4.3.0`（已发布 `4.3.0`）与 `schemastery@~3.21.0`（已发布 `3.21.0`）。相对 `0.4.0-alpha.1`（cordis `4.2.2-alpha.3` / schemastery `3.20.2-alpha.3`），这两个宿主键从 prerelease 转为稳定版，已被现有 `>=4 <5` / `>=3 <4` 双模式覆盖；`dsh-client-ui-model-selection@0.4.0-rc.1` 相对 `0.4.0-alpha.1` 仅 `index.ts` 4 行变化（CommandUi 类型包改名 + `scope.get('commandUi')` → `scope.commandUi`），`ModelSelect.tsx` / `slots.ts` / `directory.ts` 零变化。
-- **peer 双兼容**：`package.json` 的 `peerDependencies` 追加 prerelease 分支 —— cordis `>=4 <5 || >=4.2.2-alpha.1 <5`、schemastery `>=3 <4 || >=3.20.2-alpha.1 <4`，并新增可选 peer `@deepseek-ai/dsh`：`>=0.1.7-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`（拒绝 `0.5.0-alpha.1`）。默认与 `includePrerelease: true` 双模式实测均通过。
-- **`remote.session` 服务键**：0.4 的 cordis（`4.2.2-alpha.3` 与 `4.3.0` 均同）把注入名与提供方键中的 `.` 归一化成 `:`（官方 inject 改为 `remote:session`），而 0.3.x（cordis 4.0.2 / 4.2.1）无归一化且要求**每个** inject 键都有实现。实测双列 `remote.session` + `remote:session` 会让 0.3.x client fiber 静默停在 INACTIVE，故**保留单个 `remote.session`** 实现双兼容，并在 `test/bundle-contract.test.ts` 钉死禁止双列。
-- **ModelSelect 差异（背景记录；最终采用下方方案 C，见 [issue #2](https://github.com/log-li/dsh-peakrate/issues/2)）**：官方 `0.4.0-rc.1` 的 `conversation.input.model` 新增 `label` / `teamIcon` / `options` / `pane` 四个子槽、`resolveText`、`useProjection` / `useMobile` / `useDocumentPortal`、`MenuGroup` 与菜单内模糊搜索（`@deepseek-ai/dsh-util-text-search`）、catalog badge 文案、详情面板与移动端紧凑触发；官方 `modelSelectable()` 也允许 `continuable` 子代理。本插件 fork 仍基于 `0.1.7-rc.2`（与 rc.1 官方 `ModelSelect.tsx` 差异约 1162 行增改），属破坏性重 fork 差异。
-- **rc.1 无头 web shell 实测**：孤立 profile 加载零控制台/pageerror，`conversation.input.left` 徽章、`/peakrate/catalog`（200，20 profiles）与 `plugins.bundle.config` 设置卡片正常；根面板与菜单能打开、Escape 可关；与「禁用插件」对照组一致，隔离 profile 无模型目录时两边均显示「No models available.」。**仍需人工肉眼确认**的是：有真实模型目录时菜单内逐行倍率徽章、rc.1 四个子槽与搜索/Team/移动端视觉、以及实际切换模型。方案 A（以 rc.1 官方为基线完整重 fork，约千行级，功能超集最稳，需双版本分支或运行时适配器）与方案 B（现有 fork 补四子槽声明 + `renderSlot`/`resolveText` 透传，约几十至百行，保留 0.3.x，但仍缺搜索/Team/移动端，非完整超集）均未采纳；最终决议见下条。
-- **后续决议（2026-12-27，PR #3）**：采用**方案 C** —— 通过官方 `conversation.input.model.label` 内联子插槽贡献倍率徽章，零遮蔽；`supportsModelLabelSlot()` 按 `slots.spec()` 确定性判定，无该子插槽的宿主才回退到 `0.1.7-rc.2` fork。
-
-### 5.0.3 DSH 0.4.0-rc.2 兼容收尾与 0.4.0 稳定版（2026-12-29）
-
-- **基线**：npm `next` = `@deepseek-ai/dsh@0.4.0-rc.2`（2026-12-29T11:51:58Z），`cordis@~4.3.0` / `schemastery@~3.21.0` 与 rc.1 相同；五个相关 `@deepseek-ai/dsh-client-*` 包相对 rc.1 **只有 `package.json` 版本号变化**，零代码差异。
-- **隔离实测**：canary `next` 门禁全绿（双模式 peer、normal/legacy 安装、typecheck、build、221 项单测）；0.4.0-rc.2 隔离 web shell（独立 profile 与端口）零 console/pageerror，`conversation.input.model.label` 在 trigger / 根面板 / 选项行渲染官方名 + 原 badge + 倍率徽章，未匹配模型不追加徽章，composer 工具行徽章同在；0.1.7-rc.2 隔离 web shell 确认为 fork 回退路径且菜单逐行倍率正常。0.3.0-rc.2 已声明该子插槽，因此同样走官方 label 路径（非 fork）。
-- **两个验证基础设施修复**：`scripts/dsh-canary.mjs` 改为按 npm 默认 semver 解析宿主范围、不再回退 `includePrerelease`（此前 `cordis@4.3.1-alpha.1` / `schemastery@3.21.1-alpha.1` 发布后，`includePrerelease: true` 会选中它们并让 normal peer install `ERESOLVE`；显式预发布范围仍按默认语义命中预发布）；`test/bundle-contract.test.ts` 的 ModelLabel 测试用假时钟钉死 Monday 13:00 UTC，避免峰时窗口下断言 `1×` 偶发失败。
+- **当前方案**：0.4.x 的官方模型选择器在 `conversation.input.model` 内暴露 `label` 子插槽；本插件以 `priority: 1` 纯追加注册（`ModelLabel`），在官方模型名与原有 provider badge 旁渲染倍率徽章，**不注册也不遮蔽 `conversation.input.model`**。原生搜索、Team、移动端与详情面板全部保留。
+- **旧 fork 已删除**：`ModelSelect.tsx`（基于 `0.1.7-rc.2` 官方组件的完整替换实现）、`INTENTIONALLY_SHADOWED` 清单、`supportsModelLabelSlot()` 探测与 fork 回退/撤回逻辑，以及仅为 fork 服务的样式、locale 键与 primitives 声明均已移除。
+- **兼容边界**：`peerDependencies["@deepseek-ai/dsh"] = >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`（按默认 `semver.satisfies` 语义：命中 `0.4.0-rc.2` / `0.4.0` / `0.4.1-alpha.1`，拒绝 `0.3.0-rc.5` / `0.1.7-rc.2` 与 `0.5.0-alpha.1`）；`cordis` 范围 `~4.2.2-alpha.1 || ~4.3.0 || >=4.3.1-alpha.1 <4.4.0-0`，`schemastery` 范围 `~3.20.2-alpha.1 || ~3.21.0 || >=3.21.1-alpha.1 <3.22.0-0`，按默认 `semver.satisfies` 覆盖 `0.4.0-alpha.1`（`4.2.2-alpha.x` / `3.20.2-alpha.x`）、`0.4.0-rc.2`（`4.3.0` / `3.21.0`）与 `0.4.1-alpha.1`（`4.3.1-alpha.1` / `3.21.1-alpha.1`）。
+- **宿主缺少该子插槽时**：`slots.inject` 静默等待，不报错；工具行徽章（§5.1）与配置页（§5.4）不受影响。**不再回退到任何选择器 fork。**
+- **历史**：0.4.0-rc.1/rc.2 期间曾以 `supportsModelLabelSlot()` 按 `slots.spec()` 判定并在 `0.1.7-rc.2` 上回退 fork（见 §13）；后续按条目 91 彻底移除 0.3.x / 0.1.7 兼容。旧宿主用户请留在 `dsh-peakrate@0.4.0`。
+- **`remote.session` 服务键**：保留单个 `remote.session` 注入键（0.4 的 cordis 把注入名中的 `.` 归一化成 `:` 后匹配），契约测试钉死禁止双列。
 
 ### 5.1 载体（历史）：**可加性槽位，不遮蔽自带 UI**（2026-09-12 首次修订）
 
@@ -397,6 +299,7 @@ period 名 + `allDay` 窗口未消费（已映射的 zai 系当场显示错倍�
 
 **现方案**：注册到 **`conversation.input.left`**——list 槽位、`replaceRisk: none`、
 composer 工具行左侧（紧邻模型选择器），用**自己的 id** 做纯追加，不碰任何自带 UI。
+模型选择器内部则走 §5.0 的官方 `conversation.input.model.label` 内联子插槽，同样纯追加。
 
 | | 原（废弃） | 现 |
 |---|---|---|
@@ -428,21 +331,21 @@ composer 工具行左侧（紧邻模型选择器），用**自己的 id** 做纯
 完整目标态（`Xh 后切换，转为 <时段名>（<徽章>）`）放在 tooltip 里。
 - 每 30 秒重算一次，保证倒计时新鲜
 
-### 5.4 插件配置区（`plugins.bundle.config`，追加式，2026-09-26 随 0.1.7 重做）
+### 5.4 插件配置区（`plugins.bundle.config`，追加式，2026-09-26 重做，0.4.x 对齐）
 
-**现方案（0.1.7-rc.2）**：配置区注册到 **`plugins.bundle.config`**，**key = npm 包名
+**现方案（0.4.x）**：配置区注册到 **`plugins.bundle.config`**，**key = npm 包名
 `dsh-peakrate`**（不是 host 配置命名空间 `peakrate`）。它渲染在**本插件在「插件」面板里的
 详情页**上（描述与行列表之间），内容为：可编辑的后台刷新间隔 + 实时覆盖表 + 目录来源与
 「立即刷新」。
 
 **为什么必须换**：0.1.5 时代用的 `settings.plugin.item` 槽位与
-`ctx.settings.installSection(ctx, ns, schema, entry, hooks)` 安装 API 在 0.1.7 **已被删除**。
+`ctx.settings.installSection(ctx, ns, schema, entry, hooks)` 安装 API 在 0.1.7 起**已被删除**。
 删除的后果**不是报错而是静默**：往不存在的槽位注册，`slots.inject` 只是等一个永不声明的
 槽位 —— 卡片直接消失，看起来与「漏注册」一模一样。
 
-**0.1.7 的两条新契约**（实机 + 源码确认，细节见 AGENTS.md 的「DSH 0.1.7 起…」条）：
+**0.1.7+（含 0.4.x）的契约**（实机 + 源码确认，细节见 AGENTS.md 的「DSH 0.1.7 起…」条）：
 
-| 事项 | 0.1.7 的做法 |
+| 事项 | 0.4.x 的做法 |
 |---|---|
 | settings 命名空间 | **模块导出 `Config`（schemastery schema）就是注册本身**；命名空间 = profile 里 loader entry 的 `id`（本项目 `peakrate`）。`settings.describe()` 取的是 `entry.fiber.runtime.Config` |
 | 界面可编辑 | 字段必须标 `.volatile()`：校验时解析为**稳定引用**（`{ get() }`），用户在界面保存后由 loader 直接写入该引用并发 `ctx.on('loader/volatile-update', …)` → 本插件重读并即时生效，**无需重启** |
@@ -458,13 +361,12 @@ composer 工具行左侧（紧邻模型选择器），用**自己的 id** 做纯
 
 ### 5.3 功能取舍（诚实记录）
 
-**已恢复**（2026-09-12 二次修订）：模型选择器**每一行**的倍率徽章——通过
-§5.0 的 fork 方案实现。曾因「替换选择器导致换不了模型」而放弃，现以
-忠实移植 + 隔离验证的方式重新采纳。
-
 **两级呈现**：
 - **工具行徽章**（`conversation.input.left`，追加式）：免开菜单即见当前模型倍率与倒计时；
-- **菜单内逐行徽章**（fork 的选择器）：展开菜单时对比各模型当前峰谷，选型时直接可比价。
+- **菜单内逐行徽章**（官方 `conversation.input.model.label` 内联子插槽，追加式）：展开菜单时对比各模型当前峰谷，选型时直接可比价。
+
+曾短暂采用「替换选择器」与 0.1.7 fork 方案（2026-09-12 / 2026-09-26），现已全部移除；
+模型选择器始终由官方实现渲染，本插件只在内联标签子插槽与工具行做追加。
 
 ## 6. 配置（完整）
 
@@ -506,10 +408,18 @@ dsh-peakrate/
 │   ├── index.ts          # host：配置、拉取/缓存、对外提供 profile 数据
 │   ├── schedule.ts       # 纯函数：currentPeriod / minutesUntilSwitch（可单测）
 │   ├── matching.ts       # 纯函数：provider 别名 + 模型归一化 → profile（可单测）
+│   ├── coverage.ts       # 纯函数：覆盖率计算（设置页与审计共用）
+│   ├── catalog-route.ts  # 带信任围栏的 /peakrate/catalog 路由
 │   └── client/
-│       ├── index.tsx     # 替换模型选择器，渲染行内徽章 / 倒计时 / hover 详情
+│       ├── index.tsx     # 注册三处（left / model.label / bundle.config）+ locale 文案
+│       ├── ModelLabel.tsx # 官方模型选择器内联标签子插槽徽章
+│       ├── Tooltip.tsx   # 页面内悬停详情卡
+│       ├── SettingsSection.tsx # bundle 配置页 + 分阶段设置表单
+│       ├── live.ts       # 运行时目录拉取 + 内置快照回退
+│       ├── rate.ts       # 倍率判定共享层
+│       ├── icons.tsx     # DSH 风格单色描边 SVG 图标
 │       └── style.css     # 仅用 --dsw-* 设计 token
-└── test/                 # 纯函数单测 + 匹配表快照测试
+└── test/                 # 纯函数单测 + 构建产物契约测试
 ```
 
 **关键 API**：模型目录走官方 `ctx.modelDirectories.directoryFor(sessionId)`
@@ -564,27 +474,30 @@ dsh-peakrate/
 
 **构建产物契约**（`test/bundle-contract.test.ts`，从 `lib/client.js` 验证）：
 
-- 三处注册齐备：`conversation.input.left` / `conversation.input.model` / `plugins.bundle.config`
-- 旧槽位回归：**不得**再注册 0.1.7 已删除的 `settings.plugin.item`
-- 组件归属：三处分别挂 `PeakrateChip` / `ModelSelect` / `PeakrateSettings`（防「注册对了但组件挂错」）
+- 三处注册齐备：`conversation.input.left`（`id: 'peakrate'` 追加）/ `conversation.input.model.label`（`name` + `priority: 1` 追加）/ `plugins.bundle.config`（`key: 'dsh-peakrate'`）
+- 组件归属：三处分别挂 `PeakrateChip` / `ModelLabel` / `PeakrateSettings`（防「注册对了但组件挂错」）
+- **不得注册任何 shadowing 槽位**（包括 `conversation.input.model`），也不得导出旧版 fork 接口（`ModelSelect` / `supportsModelLabelSlot` / `INTENTIONALLY_SHADOWED`）
+- 旧槽位回归：**不得**再注册 `settings.plugin.item`
 - primitives 取用名守卫：产物里从 `@deepseek-ai/dsh-client-ui-primitives` 取的每个名字都必须
-  在 `src/client/primitives.d.ts` 里有声明，且不得出现 `Icon*Outline16/14` 旧名
-- 遮蔽槽位纪律：除 `INTENTIONALLY_SHADOWED` 清单外不得注册 shadowing 槽位；清单项必须写理由；
-  接管 single 槽位必须 `priority: -1`
+  在 `src/client/primitives.d.ts` 里有声明
+- 内联标签与工具行徽章**同时注册**（两者互补，不可二选一）
+- 注入面能给出非空 profiles，端到端能算出正确判定
+- `inject` 含 `slots` / `sessions` / `modelDirectories` / `locale` / `remote` / `remote.session`
 
-**验收（隔离 profile + Playwright 无头；2026-09-26 全部通过）**：
+**验收（隔离 profile + Playwright 无头）**：
 
-1. 模型选择器**可用**：能打开、能钻进模型列表、能切换模型、切换后触发器更新
-2. 菜单内每行显示该模型此刻的倍率与倒计时；**未匹配的模型什么都不显示**
-   （`ox-alpha` / `Kimi K3` / Ollama 下的 GLM / chat 通道模型实测为空）
+1. 模型选择器**可用**：官方选择器能打开、能钻进模型列表、能切换模型、切换后触发器更新
+2. 官方选择器的 trigger / 根面板 / 选项行通过 `conversation.input.model.label` 渲染官方名 + 倍率徽章；**未匹配的模型什么都不显示**
 3. composer 工具行的当前模型徽章仍在（与菜单呈现互补；切换后实测出现）
-4. 同一时刻**不同时区各自正确**：DeepSeek（北京时）`1d 19h` vs Ollama（UTC）`2d 6h`
-   vs xiaomi（北京时每日）`10h 12m`
+4. 同一时刻**不同时区各自正确**：DeepSeek（北京时）vs Ollama（UTC）vs xiaomi（北京时每日）
 5. 配置区（插件面板 → 本插件详情页）：覆盖表正常、**无 ⚠ 告警**、刷新间隔字段可编辑、
    `Save` / `Refresh now` 可用
-6. **通读完整渲染输出**（不只检查字段）：菜单分组顺序（DeepSeek → xiaomi → Z.ai →
-   openrouter → Ollama → opencode-go 系）、无重复行、无残留占位
+6. **通读完整渲染输出**（不只检查字段）：无重复行、无残留占位、无 `dsh-peakrate-ms-*` 旧 fork 节点
 7. **控制台 `pageerror` 与 `console error` 均为 0**
+
+**仓库级门禁（2026-12-30 新增）**：
+- Release notes 抽取脚本内置过程词硬拦截（内部验证/发版自证词，命中 exit 1），且 `--check` 找不到对应版本段时 exit 1；`release.yml` 在 publish 前以 `--check` 运行，红绿用例见 `test/release-notes.test.ts`。
+- 隐私门禁 `npm run check:privacy` 扫描当前工作树 + `origin/main..HEAD` 每个待推 commit 的 diff 新增行与 commit message；真实 git 工作区始终跑完整扫描，仅被测目录本身不是 git 工作区（如 canary 复制出的无 `.git` 目录或解包 tarball）时改为文件系统递归扫描（跳过 `.git` / `node_modules`）并明确跳过 git 历史；红绿用例见 `test/privacy-check.test.ts`，并接入 CI 与 release workflow。
 
 **未验证（如实标注）**：配置保存的**落盘链**（隔离 profile 写入受限）、官方 Desktop App、
 Linux/Windows、中文界面下的实机文案。
@@ -667,10 +580,30 @@ Linux/Windows、中文界面下的实机文案。
 1. **骨架**：包结构、`cordis.patch.yml`、内置快照同步脚本、纯函数模块 + 单测
 2. **数据层**：拉取/缓存/校验/降级，`customProfiles` 与覆盖配置
 3. **匹配层**：别名表 + 归一化 + 命中表单测
-4. **UI 层**：替换选择器、行内徽章、当前行倒计时、hover 详情、手动刷新
+4. **UI 层**：官方内联标签徽章、工具行徽章、悬停详情、配置页与手动刷新
 5. **验证**：装进 web profile 实机验收（§10），并按项目规则做独立模型家族 review
 
 ## 13. 变更历史
+
+### 2026-12-30 — PR #7 顺手修复：非 git 隐私扫描 + 0.4.1-alpha.1 peer 范围 + release-notes / CHANGELOG 收尾
+
+- **隐私门禁非 git 路径**：`scripts/privacy-check.mjs` 仅在目录自身是 git 工作区根时跑工作树 + 历史全量扫描；无 `.git` 目录（canary 复制目录、npm pack 解包目录）改为文件系统递归扫描（跳过 `.git` / `node_modules`）并跳过历史，输出注明。`test/privacy-check.test.ts` 补非 git 红绿用例。
+- **peer 范围补齐 `0.4.1-alpha.1`**：`@deepseek-ai/dsh@0.4.1-alpha.1` 依赖 `cordis ~4.3.1-alpha.1` / `schemastery ~3.21.1-alpha.1`；`package.json` 与锁文件更新为 `cordis: ~4.2.2-alpha.1 || ~4.3.0 || >=4.3.1-alpha.1 <4.4.0-0`、`schemastery: ~3.20.2-alpha.1 || ~3.21.0 || >=3.21.1-alpha.1 <3.22.0-0`，默认 `semver.satisfies` 实测同时接受 `0.4.0-rc.2` 与 `0.4.1-alpha.1`（并保留 `0.4.0-alpha.1`），`dsh` 仍拒绝 `0.3.x`；`test/peer-ranges.test.ts` 钉死矩阵。
+- **`release-notes.mjs --check` 缺失版本段**：`--check <version>` 在 CHANGELOG 找不到版本段时 exit 1 并报错，不再空转放行；`test/release-notes.test.ts` 补红测。
+- **CHANGELOG 链接定义**：中英两块 `[Unreleased]` 基准改为 `v0.4.0...HEAD`，补 `[0.4.0]` 定义，每条链接定义独占一行。
+
+### 2026-12-30 — 仓库级硬门禁：Release notes 过程词拦截 + 待推历史隐私扫描
+
+- **门禁 2**：`scripts/release-notes.mjs` 新增过程词黑名单校验与 `--check` 模式（命中即 exit 1）；`release.yml` 在 publish 前校验；`test/release-notes.test.ts` 覆盖违规词红测与真实 `v0.4.0` / `Unreleased` 绿测。
+- **门禁 3**：新增 `scripts/privacy-check.mjs` 与 `npm run check:privacy`，扫描当前工作树及 `origin/main..HEAD` 每个 commit 的提交信息与 diff 新增行；`test/privacy-check.test.ts` 在隔离假 git 仓验证「祖先带敏感词、最新提交删掉仍失败」；接入 CI 与 release workflow。
+- **顺手修正**：`src/client/ModelLabel.tsx` 头部注释改为官方模型选择器组件全名，避免与已删除的旧 fork 混淆。
+
+### 2026-12-30 — 移除 0.3.x / 0.1.7 兼容与 ModelSelect fork，peer 收窄至 0.4.x+（条目 91）
+
+- **删除 fork 回退层**：移除 `src/client/ModelSelect.tsx`、`INTENTIONALLY_SHADOWED` 清单、`supportsModelLabelSlot()` 探测与回退/撤回逻辑、fork 专属 locale 键与 primitives 声明、旧 `.dsh-peakrate-ms-*` 样式；`conversation.input.model.label` 成为唯一的选择器内贡献方式（`priority: 1` 纯追加）。宿主缺少该子插槽时 `slots.inject` 静默等待，工具行徽章与配置页不受影响。
+- **peer 收窄**：`@deepseek-ai/dsh` → `>=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`；默认 `semver.satisfies` 实测命中 `0.4.0-rc.2` / `0.4.0` / `0.4.1-alpha.1`，拒绝 `0.3.0-rc.5` / `0.1.7-rc.2` / `0.5.0-alpha.1`。`cordis` / `schemastery` 范围不变。`scripts/dsh-canary.mjs` 与 CI 仅探测 `alpha` / `next`，无 0.3.x / 0.1.7 断言。
+- **文档同步**：README（中英对称）注明 0.5.0+ 面向 `@deepseek-ai/dsh@0.4.x`，旧宿主用户安装 `dsh-peakrate@0.4.0`；spec 删除 fork 章节；CHANGELOG 顶部补 `## [Unreleased]`（双语同形）。
+- **验证**：typecheck / build / 单测全绿；`@deepseek-ai/dsh@0.4.0-rc.2` 真实隔离宿主端到端（内联标签徽章与悬停详情、工具行徽章、设置页、控制台错误 0）；隐私自查通过。
 
 ### 2026-12-29 — 0.4.0 稳定版（基于 rc.2 完整 E2E，双兼容 0.3.x）
 
